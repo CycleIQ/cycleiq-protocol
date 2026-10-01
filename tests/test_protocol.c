@@ -7,6 +7,7 @@ static void test_commands(void) {
   cycleiq_support_mode_t support_mode;
   cycleiq_ride_mode_t ride_mode;
   bool walk;
+  bool controller_enabled;
 
   assert(cycleiq_gear_up(&frame));
   assert(frame.id == CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID,
@@ -36,6 +37,13 @@ static void test_commands(void) {
   assert(walk);
   frame.data[0] = 2u;
   assert(!cycleiq_read_command_walk(&frame, &walk));
+
+  assert(cycleiq_set_controller_enabled(&frame, false));
+  assert(cycleiq_read_command_controller_enabled(&frame, &controller_enabled));
+  assert(!controller_enabled);
+  frame.data[0] = 2u;
+  assert(!cycleiq_read_command_controller_enabled(&frame,
+                                                   &controller_enabled));
 }
 
 static void test_telemetry(void) {
@@ -50,12 +58,18 @@ static void test_telemetry(void) {
   cycleiq_support_mode_t support_mode;
   cycleiq_ride_mode_t ride_mode;
   bool walk;
+  bool controller_enabled;
 
   assert(cycleiq_telemetry_state(&frame, 3u, CYCLEIQ_SUPPORT_MODE_PAS,
-                                  CYCLEIQ_RIDE_MODE_NORMAL, true));
-  assert(cycleiq_read_state(&frame, &gear, &support_mode, &ride_mode, &walk));
+                                  CYCLEIQ_RIDE_MODE_NORMAL, true, false));
+  assert(cycleiq_read_state(&frame, &gear, &support_mode, &ride_mode, &walk,
+                            &controller_enabled));
   assert(gear == 3u && support_mode == CYCLEIQ_SUPPORT_MODE_PAS);
   assert(ride_mode == CYCLEIQ_RIDE_MODE_NORMAL && walk);
+  assert(!controller_enabled);
+  frame.data[4] = 2u;
+  assert(!cycleiq_read_state(&frame, &gear, &support_mode, &ride_mode, &walk,
+                             &controller_enabled));
 
   assert(cycleiq_telemetry_live(&frame, 2534u, -450));
   assert(cycleiq_read_live(&frame, &speed_ckph, &power_w));

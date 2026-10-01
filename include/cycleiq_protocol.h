@@ -26,6 +26,7 @@ typedef enum {
   CYCLEIQ_COMMAND_SET_RIDE_MODE = 0x04u,
   CYCLEIQ_COMMAND_SET_WALK = 0x05u,
   CYCLEIQ_COMMAND_SYNC_REQUEST = 0x06u,
+  CYCLEIQ_COMMAND_SET_CONTROLLER_ENABLED = 0x07u,
 } cycleiq_command_t;
 
 typedef enum {
@@ -49,8 +50,9 @@ typedef enum {
 #define CYCLEIQ_COMMAND_SUPPORT_MODE_LEN 1u
 #define CYCLEIQ_COMMAND_RIDE_MODE_LEN 1u
 #define CYCLEIQ_COMMAND_WALK_LEN 1u
+#define CYCLEIQ_COMMAND_CONTROLLER_ENABLED_LEN 1u
 
-#define CYCLEIQ_TELEMETRY_STATE_LEN 4u
+#define CYCLEIQ_TELEMETRY_STATE_LEN 5u
 #define CYCLEIQ_TELEMETRY_LIVE_LEN 4u
 #define CYCLEIQ_TELEMETRY_THERMALS_LEN 2u
 #define CYCLEIQ_TELEMETRY_BATTERY_LEN 3u
@@ -75,16 +77,20 @@ bool cycleiq_set_support_mode(cycleiq_frame_t *frame,
 bool cycleiq_set_ride_mode(cycleiq_frame_t *frame, cycleiq_ride_mode_t mode);
 bool cycleiq_set_walk(cycleiq_frame_t *frame, bool enabled);
 bool cycleiq_sync_request(cycleiq_frame_t *frame);
+bool cycleiq_set_controller_enabled(cycleiq_frame_t *frame, bool enabled);
 
 bool cycleiq_read_command_support_mode(const cycleiq_frame_t *frame,
                                        cycleiq_support_mode_t *mode);
 bool cycleiq_read_command_ride_mode(const cycleiq_frame_t *frame,
                                     cycleiq_ride_mode_t *mode);
 bool cycleiq_read_command_walk(const cycleiq_frame_t *frame, bool *enabled);
+bool cycleiq_read_command_controller_enabled(const cycleiq_frame_t *frame,
+                                             bool *enabled);
 
 bool cycleiq_telemetry_state(cycleiq_frame_t *frame, uint8_t gear,
                              cycleiq_support_mode_t support_mode,
-                             cycleiq_ride_mode_t ride_mode, bool walk_active);
+                             cycleiq_ride_mode_t ride_mode, bool walk_active,
+                             bool controller_enabled);
 bool cycleiq_telemetry_live(cycleiq_frame_t *frame, uint16_t speed_ckph,
                             int16_t power_w);
 bool cycleiq_telemetry_thermals(cycleiq_frame_t *frame, int8_t motor_c,
@@ -94,7 +100,8 @@ bool cycleiq_telemetry_battery(cycleiq_frame_t *frame, uint8_t percentage,
 
 bool cycleiq_read_state(const cycleiq_frame_t *frame, uint8_t *gear,
                         cycleiq_support_mode_t *support_mode,
-                        cycleiq_ride_mode_t *ride_mode, bool *walk_active);
+                        cycleiq_ride_mode_t *ride_mode, bool *walk_active,
+                        bool *controller_enabled);
 bool cycleiq_read_live(const cycleiq_frame_t *frame, uint16_t *speed_ckph,
                        int16_t *power_w);
 bool cycleiq_read_thermals(const cycleiq_frame_t *frame, int8_t *motor_c,

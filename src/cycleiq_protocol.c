@@ -134,6 +134,16 @@ bool cycleiq_sync_request(cycleiq_frame_t *frame) {
   return cycleiq_set_len(frame, CYCLEIQ_COMMAND_EMPTY_LEN);
 }
 
+bool cycleiq_set_controller_enabled(cycleiq_frame_t *frame, bool enabled) {
+  cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID,
+                      CYCLEIQ_COMMAND_SET_CONTROLLER_ENABLED);
+  if (!cycleiq_set_len(frame, CYCLEIQ_COMMAND_CONTROLLER_ENABLED_LEN)) {
+    return false;
+  }
+  frame->data[0] = enabled ? 1u : 0u;
+  return true;
+}
+
 bool cycleiq_read_command_support_mode(const cycleiq_frame_t *frame,
                                        cycleiq_support_mode_t *mode) {
   if (mode == NULL || !cycleiq_is_command(frame,
@@ -167,9 +177,22 @@ bool cycleiq_read_command_walk(const cycleiq_frame_t *frame, bool *enabled) {
   return true;
 }
 
+bool cycleiq_read_command_controller_enabled(const cycleiq_frame_t *frame,
+                                             bool *enabled) {
+  if (enabled == NULL ||
+      !cycleiq_is_command(frame, CYCLEIQ_COMMAND_SET_CONTROLLER_ENABLED,
+                           CYCLEIQ_COMMAND_CONTROLLER_ENABLED_LEN) ||
+      frame->data[0] > 1u) {
+    return false;
+  }
+  *enabled = frame->data[0] != 0u;
+  return true;
+}
+
 bool cycleiq_telemetry_state(cycleiq_frame_t *frame, uint8_t gear,
                              cycleiq_support_mode_t support_mode,
-                             cycleiq_ride_mode_t ride_mode, bool walk_active) {
+                             cycleiq_ride_mode_t ride_mode, bool walk_active,
+                             bool controller_enabled) {
   if (!cycleiq_valid_support_mode(support_mode) ||
       !cycleiq_valid_ride_mode(ride_mode)) {
     return false;
@@ -183,6 +206,7 @@ bool cycleiq_telemetry_state(cycleiq_frame_t *frame, uint8_t gear,
   frame->data[1] = (uint8_t)support_mode;
   frame->data[2] = (uint8_t)ride_mode;
   frame->data[3] = walk_active ? 1u : 0u;
+  frame->data[4] = controller_enabled ? 1u : 0u;
   return true;
 }
 
@@ -227,12 +251,13 @@ bool cycleiq_telemetry_battery(cycleiq_frame_t *frame, uint8_t percentage,
 
 bool cycleiq_read_state(const cycleiq_frame_t *frame, uint8_t *gear,
                         cycleiq_support_mode_t *support_mode,
-                        cycleiq_ride_mode_t *ride_mode, bool *walk_active) {
+                        cycleiq_ride_mode_t *ride_mode, bool *walk_active,
+                        bool *controller_enabled) {
   if (gear == NULL || support_mode == NULL || ride_mode == NULL ||
-      walk_active == NULL ||
+      walk_active == NULL || controller_enabled == NULL ||
       !cycleiq_is_telemetry(frame, CYCLEIQ_TELEMETRY_STATE,
                              CYCLEIQ_TELEMETRY_STATE_LEN) ||
-      frame->data[3] > 1u) {
+      frame->data[3] > 1u || frame->data[4] > 1u) {
     return false;
   }
   *support_mode = (cycleiq_support_mode_t)frame->data[1];
@@ -243,6 +268,7 @@ bool cycleiq_read_state(const cycleiq_frame_t *frame, uint8_t *gear,
   }
   *gear = frame->data[0];
   *walk_active = frame->data[3] != 0u;
+  *controller_enabled = frame->data[4] != 0u;
   return true;
 }
 
