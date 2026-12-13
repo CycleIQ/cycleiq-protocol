@@ -10,16 +10,16 @@ static void test_commands(void) {
   bool controller_enabled;
 
   assert(cycleiq_gear_up(&frame));
-  assert(frame.id == CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID,
-                                           CYCLEIQ_COMMAND_GEAR_UP));
+  assert(frame.id ==
+         CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID, CYCLEIQ_COMMAND_GEAR_UP));
   assert(frame.len == CYCLEIQ_COMMAND_EMPTY_LEN);
   assert(cycleiq_gear_down(&frame));
-  assert(frame.id == CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID,
-                                           CYCLEIQ_COMMAND_GEAR_DOWN));
+  assert(frame.id ==
+         CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID, CYCLEIQ_COMMAND_GEAR_DOWN));
   assert(frame.len == CYCLEIQ_COMMAND_EMPTY_LEN);
   assert(cycleiq_sync_request(&frame));
   assert(frame.id == CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID,
-                                           CYCLEIQ_COMMAND_SYNC_REQUEST));
+                                          CYCLEIQ_COMMAND_SYNC_REQUEST));
   assert(frame.len == CYCLEIQ_COMMAND_EMPTY_LEN);
 
   assert(cycleiq_set_support_mode(&frame, CYCLEIQ_SUPPORT_MODE_TORQUE));
@@ -42,8 +42,7 @@ static void test_commands(void) {
   assert(cycleiq_read_command_controller_enabled(&frame, &controller_enabled));
   assert(!controller_enabled);
   frame.data[0] = 2u;
-  assert(!cycleiq_read_command_controller_enabled(&frame,
-                                                   &controller_enabled));
+  assert(!cycleiq_read_command_controller_enabled(&frame, &controller_enabled));
 }
 
 static void test_telemetry(void) {
@@ -61,7 +60,7 @@ static void test_telemetry(void) {
   bool controller_enabled;
 
   assert(cycleiq_telemetry_state(&frame, 3u, CYCLEIQ_SUPPORT_MODE_PAS,
-                                  CYCLEIQ_RIDE_MODE_NORMAL, true, false));
+                                 CYCLEIQ_RIDE_MODE_NORMAL, true, false));
   assert(cycleiq_read_state(&frame, &gear, &support_mode, &ride_mode, &walk,
                             &controller_enabled));
   assert(gear == 3u && support_mode == CYCLEIQ_SUPPORT_MODE_PAS);
@@ -94,8 +93,7 @@ static void test_rejects_malformed_frames(void) {
   frame.len = CYCLEIQ_TELEMETRY_LIVE_LEN - 1u;
   assert(!cycleiq_read_live(&frame, &speed_ckph, &power_w));
   assert(cycleiq_telemetry_live(&frame, 1u, 1));
-  frame.id =
-      CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID, CYCLEIQ_TELEMETRY_LIVE);
+  frame.id = CYCLEIQ_CAN_FRAME_ID(CYCLEIQ_ESC_CAN_ID, CYCLEIQ_TELEMETRY_LIVE);
   assert(!cycleiq_read_live(&frame, &speed_ckph, &power_w));
 }
 

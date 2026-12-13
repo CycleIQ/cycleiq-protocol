@@ -1,0 +1,55 @@
+name: CI
+
+# Host tests (gcc and clang, plain and with sanitizers) and the formatting
+# check for the protocol library.
+# See CycleIQ/cycleiq-protocol#1.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.cc }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Compiler version
+        run: ${{ matrix.cc }} --version
+      - name: Host tests
+        run: make -C tests run CC=${{ matrix.cc }}
+      - name: Host tests with ASan + UBSan
+        run: |
+          make -C tests clean
+          make -C tests run CC=${{ matrix.cc }} \
+            CFLAGS="-std=c11 -Wall -Wextra -Werror -pedantic -g -O1 \
+            -fno-omit-frame-pointer -fsanitize=address,undefined \
+            -fno-sanitize-recover=all"
+
+  format:
+    name: Format (clang-format)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install clang-format
+        # Pinned so local and CI output match. Bump together with the
+        # cloud environment setup script.
+        run: pipx install clang-format==21.1.8
+      - name: Check formatting
+        run: |
+          clang-format --version
+          git ls-files '*.c' '*.h' | xargs clang-format --dry-run --Werror

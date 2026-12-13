@@ -14,7 +14,7 @@ extern "C" {
 #define CYCLEIQ_DISPLAY_CAN_ID 0x6Au
 #define CYCLEIQ_ESC_CAN_ID 0x6Bu
 
-#define CYCLEIQ_CAN_FRAME_ID(node_id, type)                                   \
+#define CYCLEIQ_CAN_FRAME_ID(node_id, type)                                    \
   (((uint32_t)(node_id) << 8) | (uint8_t)(type))
 #define CYCLEIQ_CAN_NODE_ID(can_id) (((can_id) >> 8) & 0xFFu)
 #define CYCLEIQ_CAN_PACKET_TYPE(can_id) ((can_id) & 0xFFu)
