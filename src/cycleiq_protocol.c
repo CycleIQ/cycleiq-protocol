@@ -2,7 +2,6 @@
 
 #include <stddef.h>
 #include <string.h>
-static   int   cycleiq_format_probe  =0;
 
 static void cycleiq_write_u16(uint8_t *out, uint16_t value) {
   out[0] = (uint8_t)(value >> 8);
