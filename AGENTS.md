@@ -32,6 +32,8 @@ tests/Makefile               builds and runs the host tests
 CMakeLists.txt               ESP-IDF component registration (used by peak)
 cycleiq_protocol.mk          Make include (used by bldc)
 README.md                    purpose, frame table, how to consume, how to test
+CHANGELOG.md                 wire changes per version (Keep a Changelog)
+docs/compatibility.md        protocol version ↔ ESC ↔ display table
 ```
 
 ## Build and test
@@ -80,12 +82,11 @@ source changes. The format check needs the `.clang-format` added by #1
   - `tests/test_protocol.c`: a round trip, and rejection of out-of-range
     values and malformed frames (wrong node, wrong length)
   - the frame table in `README.md`
-  - `CHANGELOG.md` under `## [Unreleased]` (Keep a Changelog; the file
-    arrives with CycleIQ/cycleiq-protocol#2)
+  - `CHANGELOG.md` under `## [Unreleased]` (Keep a Changelog)
 - **Tag before consumers bump.** Consumers only pin tagged versions
   (`vMAJOR.MINOR.PATCH`). Creating a tag or release needs Dawid's approval:
   prepare the changelog entry and ask. Then bump `bldc` and `peak` in their
-  own issues.
+  own issues, and update `docs/compatibility.md`.
 - Refactors that keep the wire identical need no `protocol-change` issue, but
   the tests must pass unchanged.
 - Don't add CI workflows or labels by hand here; CI is owned by #1 and labels
