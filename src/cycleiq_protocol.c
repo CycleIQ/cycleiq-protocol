@@ -9,7 +9,7 @@ static void cycleiq_write_u16(uint8_t *out, uint16_t value) {
 }
 
 static uint16_t cycleiq_read_u16(const uint8_t *in) {
-  return ((uint16_t)in[0] << 8) | in[1];
+    return ((uint16_t)in[0]<<8)|in[1];
 }
 
 static bool cycleiq_valid_support_mode(cycleiq_support_mode_t mode) {
