@@ -1,0 +1,49 @@
+# Changelog
+
+All notable changes to the CycleIQ CAN protocol are recorded here. The format
+follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
+follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) applied to
+the wire format:
+
+- **major**: an incompatible wire change (label `protocol-breaking`)
+- **minor**: a backward-compatible wire addition, such as a new frame
+- **patch**: no wire change (library fixes, refactors, docs)
+
+Which ESC and display versions speak which protocol version is in
+[`docs/compatibility.md`](docs/compatibility.md).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-13
+
+The baseline: the first tagged version, naming the wire format that both
+consumers already pin (commit `a31c8f3`). The code is unchanged on the wire
+since then; later commits only reformatted it with `clang-format` and added CI
+and docs.
+
+### Added
+
+- Classic CAN with 29-bit extended IDs: `id = (destination << 8) | type`.
+  Display node `0x6A`, ESC node `0x6B`. Multi-byte values are big-endian.
+- Commands, display → ESC (`0x6Bxx`):
+  - `0x01` gear up, `0x02` gear down (len 0)
+  - `0x03` set support mode (len 1): `0` PAS, `1` torque
+  - `0x04` set ride mode (len 1): `0` normal, `1` mountain
+  - `0x05` set walk (len 1): `0` off, `1` on
+  - `0x06` sync request (len 0): the ESC publishes every telemetry frame
+  - `0x07` set controller enabled (len 1): `0` disabled, `1` enabled
+- Telemetry, ESC → display (`0x6Axx`):
+  - `0x10` state (len 5): gear, support mode, ride mode, walk active,
+    controller enabled
+  - `0x11` live (len 4): speed u16 centi-km/h, power i16 W
+  - `0x12` thermals (len 2): motor °C i8, controller °C i8
+  - `0x13` battery (len 3): charge % u8 (0..100), voltage u16 centivolts
+- C11 library (`cycleiq_protocol.h`) with a builder and a reader per frame.
+  Readers reject a frame unless destination node, type, exact length and every
+  value range match. Consumable as an ESP-IDF component (`CMakeLists.txt`) or
+  a Make include (`cycleiq_protocol.mk`).
+- Host tests (`make -C tests run`), CI with gcc and clang, sanitizers and a
+  `clang-format` check.
+
+[Unreleased]: https://github.com/CycleIQ/cycleiq-protocol/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/CycleIQ/cycleiq-protocol/releases/tag/v0.1.0
