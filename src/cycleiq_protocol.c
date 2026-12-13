@@ -18,8 +18,7 @@ static bool cycleiq_valid_support_mode(cycleiq_support_mode_t mode) {
 }
 
 static bool cycleiq_valid_ride_mode(cycleiq_ride_mode_t mode) {
-  return mode == CYCLEIQ_RIDE_MODE_NORMAL ||
-         mode == CYCLEIQ_RIDE_MODE_MOUNTAIN;
+  return mode == CYCLEIQ_RIDE_MODE_NORMAL || mode == CYCLEIQ_RIDE_MODE_MOUNTAIN;
 }
 
 static bool cycleiq_set_len(cycleiq_frame_t *frame, uint8_t len) {
@@ -32,14 +31,14 @@ static bool cycleiq_set_len(cycleiq_frame_t *frame, uint8_t len) {
 }
 
 static bool cycleiq_is_command(const cycleiq_frame_t *frame,
-                                cycleiq_command_t command, uint8_t len) {
+                               cycleiq_command_t command, uint8_t len) {
   return frame != NULL &&
          cycleiq_frame_is_for_node(frame, CYCLEIQ_ESC_CAN_ID) &&
          cycleiq_frame_type(frame) == command && frame->len == len;
 }
 
 static bool cycleiq_is_telemetry(const cycleiq_frame_t *frame,
-                                  cycleiq_telemetry_t telemetry, uint8_t len) {
+                                 cycleiq_telemetry_t telemetry, uint8_t len) {
   return frame != NULL &&
          cycleiq_frame_is_for_node(frame, CYCLEIQ_DISPLAY_CAN_ID) &&
          cycleiq_frame_type(frame) == telemetry && frame->len == len;
@@ -97,7 +96,7 @@ bool cycleiq_set_support_mode(cycleiq_frame_t *frame,
   }
 
   cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID,
-                      CYCLEIQ_COMMAND_SET_SUPPORT_MODE);
+                     CYCLEIQ_COMMAND_SET_SUPPORT_MODE);
   if (!cycleiq_set_len(frame, CYCLEIQ_COMMAND_SUPPORT_MODE_LEN)) {
     return false;
   }
@@ -110,8 +109,7 @@ bool cycleiq_set_ride_mode(cycleiq_frame_t *frame, cycleiq_ride_mode_t mode) {
     return false;
   }
 
-  cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID,
-                      CYCLEIQ_COMMAND_SET_RIDE_MODE);
+  cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID, CYCLEIQ_COMMAND_SET_RIDE_MODE);
   if (!cycleiq_set_len(frame, CYCLEIQ_COMMAND_RIDE_MODE_LEN)) {
     return false;
   }
@@ -129,14 +127,13 @@ bool cycleiq_set_walk(cycleiq_frame_t *frame, bool enabled) {
 }
 
 bool cycleiq_sync_request(cycleiq_frame_t *frame) {
-  cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID,
-                      CYCLEIQ_COMMAND_SYNC_REQUEST);
+  cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID, CYCLEIQ_COMMAND_SYNC_REQUEST);
   return cycleiq_set_len(frame, CYCLEIQ_COMMAND_EMPTY_LEN);
 }
 
 bool cycleiq_set_controller_enabled(cycleiq_frame_t *frame, bool enabled) {
   cycleiq_frame_init(frame, CYCLEIQ_ESC_CAN_ID,
-                      CYCLEIQ_COMMAND_SET_CONTROLLER_ENABLED);
+                     CYCLEIQ_COMMAND_SET_CONTROLLER_ENABLED);
   if (!cycleiq_set_len(frame, CYCLEIQ_COMMAND_CONTROLLER_ENABLED_LEN)) {
     return false;
   }
@@ -146,9 +143,9 @@ bool cycleiq_set_controller_enabled(cycleiq_frame_t *frame, bool enabled) {
 
 bool cycleiq_read_command_support_mode(const cycleiq_frame_t *frame,
                                        cycleiq_support_mode_t *mode) {
-  if (mode == NULL || !cycleiq_is_command(frame,
-                                           CYCLEIQ_COMMAND_SET_SUPPORT_MODE,
-                                           CYCLEIQ_COMMAND_SUPPORT_MODE_LEN)) {
+  if (mode == NULL ||
+      !cycleiq_is_command(frame, CYCLEIQ_COMMAND_SET_SUPPORT_MODE,
+                          CYCLEIQ_COMMAND_SUPPORT_MODE_LEN)) {
     return false;
   }
   *mode = (cycleiq_support_mode_t)frame->data[0];
@@ -157,9 +154,8 @@ bool cycleiq_read_command_support_mode(const cycleiq_frame_t *frame,
 
 bool cycleiq_read_command_ride_mode(const cycleiq_frame_t *frame,
                                     cycleiq_ride_mode_t *mode) {
-  if (mode == NULL || !cycleiq_is_command(frame,
-                                           CYCLEIQ_COMMAND_SET_RIDE_MODE,
-                                           CYCLEIQ_COMMAND_RIDE_MODE_LEN)) {
+  if (mode == NULL || !cycleiq_is_command(frame, CYCLEIQ_COMMAND_SET_RIDE_MODE,
+                                          CYCLEIQ_COMMAND_RIDE_MODE_LEN)) {
     return false;
   }
   *mode = (cycleiq_ride_mode_t)frame->data[0];
@@ -169,7 +165,7 @@ bool cycleiq_read_command_ride_mode(const cycleiq_frame_t *frame,
 bool cycleiq_read_command_walk(const cycleiq_frame_t *frame, bool *enabled) {
   if (enabled == NULL ||
       !cycleiq_is_command(frame, CYCLEIQ_COMMAND_SET_WALK,
-                           CYCLEIQ_COMMAND_WALK_LEN) ||
+                          CYCLEIQ_COMMAND_WALK_LEN) ||
       frame->data[0] > 1u) {
     return false;
   }
@@ -181,7 +177,7 @@ bool cycleiq_read_command_controller_enabled(const cycleiq_frame_t *frame,
                                              bool *enabled) {
   if (enabled == NULL ||
       !cycleiq_is_command(frame, CYCLEIQ_COMMAND_SET_CONTROLLER_ENABLED,
-                           CYCLEIQ_COMMAND_CONTROLLER_ENABLED_LEN) ||
+                          CYCLEIQ_COMMAND_CONTROLLER_ENABLED_LEN) ||
       frame->data[0] > 1u) {
     return false;
   }
@@ -223,8 +219,7 @@ bool cycleiq_telemetry_live(cycleiq_frame_t *frame, uint16_t speed_ckph,
 
 bool cycleiq_telemetry_thermals(cycleiq_frame_t *frame, int8_t motor_c,
                                 int8_t controller_c) {
-  cycleiq_frame_init(frame, CYCLEIQ_DISPLAY_CAN_ID,
-                      CYCLEIQ_TELEMETRY_THERMALS);
+  cycleiq_frame_init(frame, CYCLEIQ_DISPLAY_CAN_ID, CYCLEIQ_TELEMETRY_THERMALS);
   if (!cycleiq_set_len(frame, CYCLEIQ_TELEMETRY_THERMALS_LEN)) {
     return false;
   }
@@ -239,8 +234,7 @@ bool cycleiq_telemetry_battery(cycleiq_frame_t *frame, uint8_t percentage,
     return false;
   }
 
-  cycleiq_frame_init(frame, CYCLEIQ_DISPLAY_CAN_ID,
-                      CYCLEIQ_TELEMETRY_BATTERY);
+  cycleiq_frame_init(frame, CYCLEIQ_DISPLAY_CAN_ID, CYCLEIQ_TELEMETRY_BATTERY);
   if (!cycleiq_set_len(frame, CYCLEIQ_TELEMETRY_BATTERY_LEN)) {
     return false;
   }
@@ -256,7 +250,7 @@ bool cycleiq_read_state(const cycleiq_frame_t *frame, uint8_t *gear,
   if (gear == NULL || support_mode == NULL || ride_mode == NULL ||
       walk_active == NULL || controller_enabled == NULL ||
       !cycleiq_is_telemetry(frame, CYCLEIQ_TELEMETRY_STATE,
-                             CYCLEIQ_TELEMETRY_STATE_LEN) ||
+                            CYCLEIQ_TELEMETRY_STATE_LEN) ||
       frame->data[3] > 1u || frame->data[4] > 1u) {
     return false;
   }
@@ -276,7 +270,7 @@ bool cycleiq_read_live(const cycleiq_frame_t *frame, uint16_t *speed_ckph,
                        int16_t *power_w) {
   if (speed_ckph == NULL || power_w == NULL ||
       !cycleiq_is_telemetry(frame, CYCLEIQ_TELEMETRY_LIVE,
-                             CYCLEIQ_TELEMETRY_LIVE_LEN)) {
+                            CYCLEIQ_TELEMETRY_LIVE_LEN)) {
     return false;
   }
   *speed_ckph = cycleiq_read_u16(&frame->data[0]);
@@ -288,7 +282,7 @@ bool cycleiq_read_thermals(const cycleiq_frame_t *frame, int8_t *motor_c,
                            int8_t *controller_c) {
   if (motor_c == NULL || controller_c == NULL ||
       !cycleiq_is_telemetry(frame, CYCLEIQ_TELEMETRY_THERMALS,
-                             CYCLEIQ_TELEMETRY_THERMALS_LEN)) {
+                            CYCLEIQ_TELEMETRY_THERMALS_LEN)) {
     return false;
   }
   *motor_c = (int8_t)frame->data[0];
@@ -300,7 +294,7 @@ bool cycleiq_read_battery(const cycleiq_frame_t *frame, uint8_t *percentage,
                           uint16_t *voltage_cv) {
   if (percentage == NULL || voltage_cv == NULL ||
       !cycleiq_is_telemetry(frame, CYCLEIQ_TELEMETRY_BATTERY,
-                             CYCLEIQ_TELEMETRY_BATTERY_LEN) ||
+                            CYCLEIQ_TELEMETRY_BATTERY_LEN) ||
       frame->data[0] > 100u) {
     return false;
   }
