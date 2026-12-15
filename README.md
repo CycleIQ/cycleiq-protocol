@@ -50,6 +50,11 @@ This table is hand-written from `include/cycleiq_protocol.h` and must be
 updated with every frame change. Protocol v1 will generate it from a DBC file
 ([ADR-0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
+**Protocol v1** (not implemented yet) replaces these frames. Its design is in
+[`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
+[`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
+conformance vectors).
+
 ## Using it
 
 Add this repo as a git submodule (HTTPS URL), pinned to a release tag, then
