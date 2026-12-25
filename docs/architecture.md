@@ -8,9 +8,9 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
 **Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
-Python codec and `vectors/vectors.json`, and the frame API for the messages the
-display sends. The issues that build the rest are grouped under the protocol v1
-epics in this repo.
+Python codec and `vectors/vectors.json`, and the frame API for heartbeat, OFF,
+command, walk, state, live, rider, battery and thermals. The issues that build
+the rest are grouped under the protocol v1 epics in this repo.
 
 ## Principles
 
@@ -105,7 +105,8 @@ Around it:
   newer minor version passes through; closed enums are C enums.
 - **One struct per message**, fields named as the DBC signals. Fields with an
   NA value have a `bool <field>_valid` next to them; the reader sets it, the
-  builder writes the NA value when it is false.
+  builder writes the NA value when it is false. The reader sets a field that is
+  NA to 0.
 - **One builder and one reader per message:**
 
   ```c
