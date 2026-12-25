@@ -29,10 +29,10 @@ include/cycleiq_protocol.h   public API: node IDs, packet types, lengths, builde
 src/cycleiq_protocol.c       the implementation
 tests/test_protocol.c        host tests (assert-based, no framework)
 tests/Makefile               builds and runs the host tests
-tests/test_dbc.py            Python tests: the DBC against the spec, the Python codec
+tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
 dbc/cycleiq.dbc              v1 frame layout: the source of truth
 gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC; never edit by hand
-tools/regen.py               regenerates gen/; --check fails if it is out of date
+tools/regen.py               regenerates gen/ and docs/protocol.md; --check fails if out of date
 tools/requirements.txt       pins cantools, which regen.py and the Python codec need
 python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC
 CMakeLists.txt               ESP-IDF component registration (used by peak)
@@ -40,6 +40,7 @@ cycleiq_protocol.mk          Make include (used by bldc)
 README.md                    purpose, frame table, how to consume, how to test
 CHANGELOG.md                 wire changes per version (Keep a Changelog)
 docs/compatibility.md        protocol version ↔ ESC ↔ display table
+docs/protocol.md             v1 frame table generated from the DBC; never edit by hand
 docs/spec.md                 protocol v1 design: wire format and behaviour
 docs/architecture.md         protocol v1 design: library, DBC, codegen, vectors, CI
 ```

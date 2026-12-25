@@ -1,7 +1,7 @@
-"""Checks dbc/cycleiq.dbc and the Python codec against docs/spec.md.
+"""Checks dbc/cycleiq.dbc and the Python codec.
 
-The expected numbers are written out here on purpose: they are what the spec
-says, so an accidental DBC edit fails even after regenerating gen/.
+The expected numbers are written out here on purpose: they are what was agreed
+for v1, so an accidental DBC edit fails even after regenerating its files.
 """
 
 import sys
