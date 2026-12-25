@@ -39,6 +39,17 @@ understand each other.
     and backwards flags
   - `0x03C16B13` battery: charge % (or NA), voltage
   - `0x03C16B14` thermals: motor and FET °C (each or NA)
+- Multiplexed frames, ESC → display, one page per frame. In C, one struct holds
+  every page's fields and a constant names each page; a reader sets only the
+  fields of the page it read, and rejects a page it doesn't know:
+  - `0x03C16B15` counters: the ESC boot id with distance, energy drawn, energy
+    regenerated, charge drawn or charge regenerated
+  - `0x03C16B16` info: protocol version, hardware variant, boot id and
+    parameter-layout version; app version, available assist modes, gear count
+    and capabilities; the end of the rider parameter ids
+  - `0x06C16B40` tuning log (opt-in): sample number with cadence, torque and
+    speed (each or NA) and flags; `f`, phase and battery current targets; phase
+    current command, limiter scale, bound and assist-limited reason
 - Constants for every v1 enum and bit field.
 
 ### Changed

@@ -9,8 +9,9 @@ which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/00
 
 **Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
 Python codec and `vectors/vectors.json`, and the frame API for heartbeat, OFF,
-command, walk, state, live, rider, battery and thermals. The issues that build
-the rest are grouped under the protocol v1 epics in this repo.
+command, walk, state, live, rider, battery, thermals, counters, info and the
+tuning log. The issues that build the rest are grouped under the protocol v1
+epics in this repo.
 
 ## Principles
 
@@ -115,7 +116,9 @@ Around it:
   ```
 
   Multiplexed messages take the page in the struct (`counter`, `page`, `op`)
-  and fill only that page's fields.
+  and fill only that page's fields. A reader leaves the other pages' fields as
+  they were, so one struct can collect all of info, and returns `false` for a
+  page it doesn't know: the caller ignores it like an unknown message.
 - `cycleiq_frame_from_can()` keeps v0.1.0's role: it copies a driver's
   `(id, data, len)` into a frame, rejecting `len > 8`.
 

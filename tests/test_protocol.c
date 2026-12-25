@@ -689,6 +689,534 @@ static void test_thermals_ranges(void) {
   }
 }
 
+static bool reads_counters(const cycleiq_frame_t *frame) {
+  cycleiq_counters_t counters;
+  return cycleiq_read_counters(frame, &counters);
+}
+
+/* Every page's field, each with its own value. */
+static const cycleiq_counters_t typical_counters = {
+    .boot_id = 0xBEEFu,
+    .distance_m = 0x12345678u,
+    .energy_drawn_mwh = 0x89ABCDEFu,
+    .energy_regen_mwh = 1234567u,
+    .charge_drawn_mah = 54321u,
+    .charge_regen_mah = UINT32_MAX};
+
+static void test_counters(void) {
+  static const uint8_t pages[5][8] = {
+      {0x00, 0xEF, 0xBE, 0x78, 0x56, 0x34, 0x12},
+      {0x01, 0xEF, 0xBE, 0xEF, 0xCD, 0xAB, 0x89},
+      {0x02, 0xEF, 0xBE, 0x87, 0xD6, 0x12, 0x00},
+      {0x03, 0xEF, 0xBE, 0x31, 0xD4, 0x00, 0x00},
+      {0x04, 0xEF, 0xBE, 0xFF, 0xFF, 0xFF, 0xFF},
+  };
+  cycleiq_frame_t frame;
+  /* Not zeros: a reader that sets another page's field must show. */
+  cycleiq_counters_t read = {.distance_m = 11u,
+                             .energy_drawn_mwh = 22u,
+                             .energy_regen_mwh = 33u,
+                             .charge_drawn_mah = 44u,
+                             .charge_regen_mah = 55u};
+
+  for (unsigned page = 0u; page < 5u; page++) {
+    cycleiq_counters_t counters = typical_counters;
+    counters.counter = (uint8_t)page;
+    frame = dirty_frame();
+    assert(cycleiq_build_counters(&frame, &counters));
+    assert_frame(&frame, 0x03C16B15u, pages[page]);
+    assert_reads_only(reads_counters, &frame);
+
+    frame.data[7] = 0xFFu; /* reserved bits */
+    assert(cycleiq_read_counters(&frame, &read));
+    assert(read.counter == page && read.boot_id == 0xBEEFu);
+    /* This page's field is set, the later pages' aren't yet. */
+    assert(read.distance_m == typical_counters.distance_m);
+    assert(read.energy_drawn_mwh ==
+           (page >= 1u ? typical_counters.energy_drawn_mwh : 22u));
+    assert(read.energy_regen_mwh ==
+           (page >= 2u ? typical_counters.energy_regen_mwh : 33u));
+    assert(read.charge_drawn_mah ==
+           (page >= 3u ? typical_counters.charge_drawn_mah : 44u));
+    assert(read.charge_regen_mah ==
+           (page >= 4u ? typical_counters.charge_regen_mah : 55u));
+  }
+
+  assert(!cycleiq_build_counters(NULL, &typical_counters));
+  assert(!cycleiq_build_counters(&frame, NULL));
+  assert(!cycleiq_read_counters(&frame, NULL));
+}
+
+static void test_counters_rejected(void) {
+  cycleiq_counters_t before;
+  cycleiq_counters_t read;
+  memset(&before, 0xAA, sizeof(before));
+  memset(&read, 0xAA, sizeof(read));
+
+  for (unsigned page = 0u; page <= UINT8_MAX; page++) {
+    cycleiq_counters_t counters = typical_counters;
+    cycleiq_frame_t frame = dirty_frame();
+
+    counters.counter = (uint8_t)page;
+    assert(cycleiq_build_counters(&frame, &counters) == (page <= 4u));
+    if (page > 4u) {
+      assert_still_dirty(&frame);
+      counters.counter = 0u;
+      assert(cycleiq_build_counters(&frame, &counters));
+      frame.data[0] = (uint8_t)page;
+      assert(!cycleiq_read_counters(&frame, &read));
+      assert(memcmp(&read, &before, sizeof(read)) == 0);
+      continue;
+    }
+
+    /* The boot id is on every page. */
+    put_u16(&frame.data[1], 0u);
+    assert(!cycleiq_read_counters(&frame, &read));
+    assert(memcmp(&read, &before, sizeof(read)) == 0);
+    counters.boot_id = 0u;
+    frame = dirty_frame();
+    assert(!cycleiq_build_counters(&frame, &counters));
+    assert_still_dirty(&frame);
+  }
+
+  for (unsigned boot_id = 1u; boot_id <= UINT16_MAX; boot_id++) {
+    cycleiq_counters_t counters = typical_counters;
+    cycleiq_frame_t frame;
+    counters.boot_id = (uint16_t)boot_id;
+    assert(cycleiq_build_counters(&frame, &counters));
+    assert(cycleiq_read_counters(&frame, &read));
+    assert(read.boot_id == boot_id);
+  }
+}
+
+static bool reads_info(const cycleiq_frame_t *frame) {
+  cycleiq_info_t info;
+  return cycleiq_read_info(frame, &info);
+}
+
+/* Bit 8 of the capabilities is unknown in v1: readers pass it through. */
+static const cycleiq_info_t typical_info = {
+    .proto_major = 1u,
+    .proto_minor = 2u,
+    .hw_variant = CYCLEIQ_HARDWARE_VARIANT_CYCLEIQ_75_100,
+    .boot_id = 0x1234u,
+    .param_layout = 0x0107u,
+    .app_major = 3u,
+    .app_minor = 14u,
+    .app_patch = 159u,
+    .modes_available =
+        (1u << CYCLEIQ_ASSIST_MODE_PAS) | (1u << CYCLEIQ_ASSIST_MODE_TORQUE),
+    .gear_count = 5u,
+    .capabilities = 0x0100u | CYCLEIQ_CAPABILITY_CONFIG_CHANNEL |
+                    CYCLEIQ_CAPABILITY_WHEEL_SPEED_SENSOR,
+    .rider_param_id_end = 0x0123u};
+
+static cycleiq_frame_t info_frame(uint8_t page) {
+  cycleiq_info_t info = typical_info;
+  cycleiq_frame_t frame = dirty_frame();
+  info.page = page;
+  assert(cycleiq_build_info(&frame, &info));
+  return frame;
+}
+
+static void assert_info_protocol(const cycleiq_info_t *info) {
+  assert(info->proto_major == 1u && info->proto_minor == 2u);
+  assert(info->hw_variant == CYCLEIQ_HARDWARE_VARIANT_CYCLEIQ_75_100);
+  assert(info->boot_id == 0x1234u && info->param_layout == 0x0107u);
+}
+
+static void assert_info_app(const cycleiq_info_t *info) {
+  assert(info->app_major == 3u && info->app_minor == 14u);
+  assert(info->app_patch == 159u && info->modes_available == 0x03u);
+  assert(info->gear_count == 5u && info->capabilities == 0x0141u);
+}
+
+static void test_info(void) {
+  static const uint8_t pages[3][8] = {
+      {0x00, 0x01, 0x02, 0x02, 0x34, 0x12, 0x07, 0x01},
+      {0x01, 0x03, 0x0E, 0x9F, 0x03, 0x05, 0x41, 0x01},
+      {0x02, 0x23, 0x01},
+  };
+  cycleiq_frame_t frames[3];
+  for (unsigned page = 0u; page < 3u; page++) {
+    frames[page] = info_frame((uint8_t)page);
+    assert_frame(&frames[page], 0x03C16B16u, pages[page]);
+    assert_reads_only(reads_info, &frames[page]);
+  }
+  memset(&frames[2].data[3], 0xFF, 5u); /* reserved bits */
+
+  /* One struct collects the pages. A repeated page changes only its own. */
+  cycleiq_info_t read = {.app_major = 11u,
+                         .app_minor = 22u,
+                         .app_patch = 33u,
+                         .modes_available = 44u,
+                         .gear_count = 55u,
+                         .capabilities = 66u,
+                         .rider_param_id_end = 77u};
+  assert(cycleiq_read_info(&frames[0], &read));
+  assert(read.page == CYCLEIQ_INFO_PAGE_PROTOCOL);
+  assert_info_protocol(&read);
+  assert(read.app_major == 11u && read.app_minor == 22u);
+  assert(read.app_patch == 33u && read.modes_available == 44u);
+  assert(read.gear_count == 55u && read.capabilities == 66u);
+  assert(read.rider_param_id_end == 77u);
+
+  assert(cycleiq_read_info(&frames[1], &read));
+  assert(read.page == CYCLEIQ_INFO_PAGE_APP);
+  assert_info_protocol(&read);
+  assert_info_app(&read);
+  assert(read.rider_param_id_end == 77u);
+
+  for (unsigned i = 0u; i < 3u; i++) {
+    const unsigned page = (i + 2u) % 3u;
+    assert(cycleiq_read_info(&frames[page], &read));
+    assert(read.page == page);
+    assert_info_protocol(&read);
+    assert_info_app(&read);
+    assert(read.rider_param_id_end == 0x0123u);
+  }
+
+  assert(!cycleiq_build_info(NULL, &typical_info));
+  assert(!cycleiq_build_info(&frames[0], NULL));
+  assert(!cycleiq_read_info(&frames[0], NULL));
+}
+
+static void test_info_rejected(void) {
+  cycleiq_info_t before;
+  cycleiq_info_t read;
+  memset(&before, 0xAA, sizeof(before));
+  memset(&read, 0xAA, sizeof(read));
+
+  for (unsigned page = 3u; page <= UINT8_MAX; page++) {
+    cycleiq_info_t info = typical_info;
+    cycleiq_frame_t frame = dirty_frame();
+    info.page = (uint8_t)page;
+    assert(!cycleiq_build_info(&frame, &info));
+    assert_still_dirty(&frame);
+
+    frame = info_frame(CYCLEIQ_INFO_PAGE_PARAMS);
+    frame.data[0] = (uint8_t)page;
+    assert(!cycleiq_read_info(&frame, &read));
+    assert(memcmp(&read, &before, sizeof(read)) == 0);
+  }
+
+  cycleiq_info_t no_boot_id = typical_info;
+  no_boot_id.boot_id = 0u;
+  cycleiq_frame_t frame = dirty_frame();
+  assert(!cycleiq_build_info(&frame, &no_boot_id));
+  assert_still_dirty(&frame);
+  frame = info_frame(CYCLEIQ_INFO_PAGE_PROTOCOL);
+  put_u16(&frame.data[4], 0u);
+  assert(!cycleiq_read_info(&frame, &read));
+  assert(memcmp(&read, &before, sizeof(read)) == 0);
+
+  for (unsigned gears = 0u; gears <= UINT8_MAX; gears++) {
+    const bool in_range = gears >= 1u && gears <= 15u;
+    cycleiq_info_t info = typical_info;
+    info.page = CYCLEIQ_INFO_PAGE_APP;
+    info.gear_count = (uint8_t)gears;
+    memset(&read, 0xAA, sizeof(read));
+
+    frame = dirty_frame();
+    assert(cycleiq_build_info(&frame, &info) == in_range);
+    if (!in_range) {
+      assert_still_dirty(&frame);
+    }
+    frame = info_frame(CYCLEIQ_INFO_PAGE_APP);
+    frame.data[5] = (uint8_t)gears;
+    assert(cycleiq_read_info(&frame, &read) == in_range);
+    if (in_range) {
+      assert(read.gear_count == gears);
+    } else {
+      assert(memcmp(&read, &before, sizeof(read)) == 0);
+    }
+  }
+}
+
+/* Values at the ends of the other fields, and what a page doesn't check. */
+static void test_info_edges(void) {
+  cycleiq_frame_t frame = info_frame(CYCLEIQ_INFO_PAGE_PROTOCOL);
+  cycleiq_info_t read = {0};
+  memset(&frame.data[1], 0xFF, 7u);
+  assert(cycleiq_read_info(&frame, &read));
+  assert(read.proto_major == 255u && read.proto_minor == 255u);
+  assert(read.hw_variant == 255u);
+  assert(read.boot_id == 65535u && read.param_layout == 65535u);
+
+  frame = info_frame(CYCLEIQ_INFO_PAGE_APP);
+  memset(&frame.data[1], 0xFF, 7u);
+  frame.data[5] = 15u;
+  assert(cycleiq_read_info(&frame, &read));
+  assert(read.app_major == 255u && read.app_minor == 255u);
+  assert(read.app_patch == 255u && read.modes_available == 255u);
+  assert(read.gear_count == 15u && read.capabilities == 65535u);
+
+  /* Only the selected page's fields count: the boot id and the gear count
+   * are invalid here, but another page's. */
+  const cycleiq_info_t params = {.page = CYCLEIQ_INFO_PAGE_PARAMS,
+                                 .rider_param_id_end = 65535u};
+  const cycleiq_info_t app = {.page = CYCLEIQ_INFO_PAGE_APP, .gear_count = 1u};
+  const cycleiq_info_t protocol = {.page = CYCLEIQ_INFO_PAGE_PROTOCOL,
+                                   .boot_id = 1u};
+  assert(cycleiq_build_info(&frame, &params));
+  assert(cycleiq_read_info(&frame, &read));
+  assert(read.rider_param_id_end == 65535u);
+  assert(cycleiq_build_info(&frame, &app));
+  assert(cycleiq_read_info(&frame, &read));
+  assert(read.gear_count == 1u);
+  assert(cycleiq_build_info(&frame, &protocol));
+  assert(cycleiq_read_info(&frame, &read));
+  assert(read.boot_id == 1u);
+}
+
+static bool reads_tuning_log(const cycleiq_frame_t *frame) {
+  cycleiq_tuning_log_t log;
+  return cycleiq_read_tuning_log(frame, &log);
+}
+
+static const cycleiq_tuning_log_t typical_tuning_log = {
+    .sample = 9u,
+    .cadence_rpm_valid = true,
+    .cadence_rpm = 80u,
+    .torque_dnm_valid = true,
+    .torque_dnm = 450u,
+    .speed_ckph_valid = true,
+    .speed_ckph = 2530u,
+    .flags = 0x80u | CYCLEIQ_TUNING_FLAG_PEDALLING,
+    .f_e4 = 7500u,
+    .phase_target_da = 623,
+    .battery_target_da = -123,
+    .phase_cmd_da = -300,
+    .limit_scale_e4 = 9876u,
+    .bound = CYCLEIQ_TUNING_BOUND_BATTERY_LIMIT,
+    .limit_reason = CYCLEIQ_LIMIT_REASON_FET_THERMAL};
+
+static cycleiq_frame_t tuning_log_frame(uint8_t page) {
+  cycleiq_tuning_log_t log = typical_tuning_log;
+  cycleiq_frame_t frame = dirty_frame();
+  log.page = page;
+  assert(cycleiq_build_tuning_log(&frame, &log));
+  return frame;
+}
+
+static void assert_tuning_log_inputs(const cycleiq_tuning_log_t *log) {
+  assert(log->cadence_rpm_valid && log->cadence_rpm == 80u);
+  assert(log->torque_dnm_valid && log->torque_dnm == 450u);
+  assert(log->speed_ckph_valid && log->speed_ckph == 2530u);
+  assert(log->flags == 0x81u);
+}
+
+static void assert_tuning_log_targets(const cycleiq_tuning_log_t *log) {
+  assert(log->f_e4 == 7500u);
+  assert(log->phase_target_da == 623 && log->battery_target_da == -123);
+}
+
+static void test_tuning_log(void) {
+  static const uint8_t pages[3][8] = {
+      {0x00, 0x09, 0x50, 0xC2, 0x01, 0xE2, 0x09, 0x81},
+      {0x01, 0x09, 0x4C, 0x1D, 0x6F, 0x02, 0x85, 0xFF},
+      {0x02, 0x09, 0xD4, 0xFE, 0x94, 0x26, 0x01, 0x04},
+  };
+  cycleiq_frame_t frames[3];
+  for (unsigned page = 0u; page < 3u; page++) {
+    frames[page] = tuning_log_frame((uint8_t)page);
+    assert_frame(&frames[page], 0x06C16B40u, pages[page]);
+    assert_reads_only(reads_tuning_log, &frames[page]);
+  }
+
+  /* One struct collects a sample. A repeated page changes only its own. */
+  cycleiq_tuning_log_t read = {.f_e4 = 11u,
+                               .phase_target_da = 22,
+                               .battery_target_da = 33,
+                               .phase_cmd_da = 44,
+                               .limit_scale_e4 = 55u,
+                               .bound = 66u,
+                               .limit_reason = 77u};
+  assert(cycleiq_read_tuning_log(&frames[0], &read));
+  assert(read.page == CYCLEIQ_TUNING_LOG_PAGE_INPUTS && read.sample == 9u);
+  assert_tuning_log_inputs(&read);
+  assert(read.f_e4 == 11u && read.phase_target_da == 22);
+  assert(read.battery_target_da == 33 && read.phase_cmd_da == 44);
+  assert(read.limit_scale_e4 == 55u && read.bound == 66u);
+  assert(read.limit_reason == 77u);
+
+  assert(cycleiq_read_tuning_log(&frames[1], &read));
+  assert(read.page == CYCLEIQ_TUNING_LOG_PAGE_TARGETS && read.sample == 9u);
+  assert_tuning_log_inputs(&read);
+  assert_tuning_log_targets(&read);
+  assert(read.phase_cmd_da == 44 && read.limit_scale_e4 == 55u);
+  assert(read.bound == 66u && read.limit_reason == 77u);
+
+  for (unsigned i = 0u; i < 3u; i++) {
+    const unsigned page = (i + 2u) % 3u;
+    frames[page].data[1] = (uint8_t)(253u + i); /* sample */
+    assert(cycleiq_read_tuning_log(&frames[page], &read));
+    assert(read.page == page && read.sample == 253u + i);
+    assert_tuning_log_inputs(&read);
+    assert_tuning_log_targets(&read);
+    assert(read.phase_cmd_da == -300 && read.limit_scale_e4 == 9876u);
+    assert(read.bound == CYCLEIQ_TUNING_BOUND_BATTERY_LIMIT);
+    assert(read.limit_reason == CYCLEIQ_LIMIT_REASON_FET_THERMAL);
+  }
+
+  assert(!cycleiq_build_tuning_log(NULL, &typical_tuning_log));
+  assert(!cycleiq_build_tuning_log(&frames[0], NULL));
+  assert(!cycleiq_read_tuning_log(&frames[0], NULL));
+}
+
+static void test_tuning_log_unknown_pages(void) {
+  cycleiq_tuning_log_t before;
+  cycleiq_tuning_log_t read;
+  memset(&before, 0xAA, sizeof(before));
+  memset(&read, 0xAA, sizeof(read));
+
+  for (unsigned page = 3u; page <= UINT8_MAX; page++) {
+    cycleiq_tuning_log_t log = typical_tuning_log;
+    cycleiq_frame_t frame = dirty_frame();
+    log.page = (uint8_t)page;
+    assert(!cycleiq_build_tuning_log(&frame, &log));
+    assert_still_dirty(&frame);
+
+    frame = tuning_log_frame(CYCLEIQ_TUNING_LOG_PAGE_OUTPUT);
+    frame.data[0] = (uint8_t)page;
+    assert(!cycleiq_read_tuning_log(&frame, &read));
+    assert(memcmp(&read, &before, sizeof(read)) == 0);
+  }
+}
+
+/* The ranges here include the NA value, unlike in the other frames: a builder
+ * must not send it for a field that is valid. */
+static void test_tuning_log_not_available(void) {
+  const cycleiq_tuning_log_t nothing = {.sample = 9u};
+  const uint8_t nothing_available[8] = {0x00, 0x09, 0xFF, 0xFF,
+                                        0xFF, 0xFF, 0xFF, 0x00};
+  cycleiq_frame_t frame = dirty_frame();
+  cycleiq_tuning_log_t read = typical_tuning_log;
+  assert(cycleiq_build_tuning_log(&frame, &nothing));
+  assert_frame(&frame, 0x06C16B40u, nothing_available);
+  assert(cycleiq_read_tuning_log(&frame, &read));
+  assert(!read.cadence_rpm_valid && read.cadence_rpm == 0u);
+  assert(!read.torque_dnm_valid && read.torque_dnm == 0u);
+  assert(!read.speed_ckph_valid && read.speed_ckph == 0u);
+
+  /* Whatever is in a field that isn't available, the NA value is sent. */
+  const cycleiq_tuning_log_t leftovers = {.sample = 9u,
+                                          .cadence_rpm = 255u,
+                                          .torque_dnm = 65535u,
+                                          .speed_ckph = 65535u,
+                                          .f_e4 = 10001u};
+  frame = dirty_frame();
+  assert(cycleiq_build_tuning_log(&frame, &leftovers));
+  assert_frame(&frame, 0x06C16B40u, nothing_available);
+
+  for (unsigned cadence = 0u; cadence <= UINT8_MAX; cadence++) {
+    const bool available = cadence != 255u;
+    cycleiq_tuning_log_t log = typical_tuning_log;
+    log.cadence_rpm = (uint8_t)cadence;
+    frame = dirty_frame();
+    assert(cycleiq_build_tuning_log(&frame, &log) == available);
+    if (!available) {
+      assert_still_dirty(&frame);
+      continue;
+    }
+    assert(cycleiq_read_tuning_log(&frame, &read));
+    assert(read.cadence_rpm_valid && read.cadence_rpm == cadence);
+    assert(read.torque_dnm_valid && read.speed_ckph_valid);
+  }
+
+  for (unsigned value = 0u; value <= UINT16_MAX; value++) {
+    const bool available = value != 65535u;
+    cycleiq_tuning_log_t torque = typical_tuning_log;
+    cycleiq_tuning_log_t speed = typical_tuning_log;
+    cycleiq_frame_t torque_frame = dirty_frame();
+    cycleiq_frame_t speed_frame = dirty_frame();
+    torque.torque_dnm = (uint16_t)value;
+    speed.speed_ckph = (uint16_t)value;
+    assert(cycleiq_build_tuning_log(&torque_frame, &torque) == available);
+    assert(cycleiq_build_tuning_log(&speed_frame, &speed) == available);
+    if (!available) {
+      assert_still_dirty(&torque_frame);
+      assert_still_dirty(&speed_frame);
+      continue;
+    }
+    assert(cycleiq_read_tuning_log(&torque_frame, &read));
+    assert(read.torque_dnm_valid && read.torque_dnm == value);
+    assert(read.cadence_rpm_valid && read.speed_ckph_valid);
+    assert(cycleiq_read_tuning_log(&speed_frame, &read));
+    assert(read.speed_ckph_valid && read.speed_ckph == value);
+    assert(read.cadence_rpm_valid && read.torque_dnm_valid);
+  }
+
+  /* On another page those values don't matter. */
+  cycleiq_tuning_log_t targets = typical_tuning_log;
+  targets.page = CYCLEIQ_TUNING_LOG_PAGE_TARGETS;
+  targets.cadence_rpm = 255u;
+  targets.limit_scale_e4 = 10001u;
+  assert(cycleiq_build_tuning_log(&frame, &targets));
+}
+
+static void test_tuning_log_ranges(void) {
+  cycleiq_tuning_log_t before;
+  memset(&before, 0xAA, sizeof(before));
+
+  /* f and the limiter scale have the same range. */
+  for (unsigned value = 0u; value <= UINT16_MAX; value++) {
+    const bool in_range = value <= 10000u;
+    cycleiq_tuning_log_t f = typical_tuning_log;
+    cycleiq_tuning_log_t scale = typical_tuning_log;
+    cycleiq_tuning_log_t read;
+    cycleiq_frame_t f_frame = dirty_frame();
+    cycleiq_frame_t scale_frame = dirty_frame();
+    memset(&read, 0xAA, sizeof(read));
+
+    f.page = CYCLEIQ_TUNING_LOG_PAGE_TARGETS;
+    f.f_e4 = (uint16_t)value;
+    scale.page = CYCLEIQ_TUNING_LOG_PAGE_OUTPUT;
+    scale.limit_scale_e4 = (uint16_t)value;
+    assert(cycleiq_build_tuning_log(&f_frame, &f) == in_range);
+    assert(cycleiq_build_tuning_log(&scale_frame, &scale) == in_range);
+    if (!in_range) {
+      assert_still_dirty(&f_frame);
+      assert_still_dirty(&scale_frame);
+    }
+
+    f_frame = tuning_log_frame(CYCLEIQ_TUNING_LOG_PAGE_TARGETS);
+    scale_frame = tuning_log_frame(CYCLEIQ_TUNING_LOG_PAGE_OUTPUT);
+    put_u16(&f_frame.data[2], value);
+    put_u16(&scale_frame.data[4], value);
+    if (in_range) {
+      assert(cycleiq_read_tuning_log(&f_frame, &read));
+      assert(read.f_e4 == value);
+      assert(cycleiq_read_tuning_log(&scale_frame, &read));
+      assert(read.limit_scale_e4 == value);
+    } else {
+      assert(!cycleiq_read_tuning_log(&f_frame, &read));
+      assert(!cycleiq_read_tuning_log(&scale_frame, &read));
+      assert(memcmp(&read, &before, sizeof(read)) == 0);
+    }
+  }
+
+  /* The other fields take every value: open enums and full-range currents. */
+  cycleiq_tuning_log_t extremes = typical_tuning_log;
+  cycleiq_tuning_log_t read = {0};
+  cycleiq_frame_t frame;
+  extremes.phase_target_da = INT16_MIN;
+  extremes.battery_target_da = INT16_MAX;
+  extremes.phase_cmd_da = INT16_MIN;
+  extremes.bound = 255u;
+  extremes.limit_reason = 255u;
+  extremes.page = CYCLEIQ_TUNING_LOG_PAGE_TARGETS;
+  assert(cycleiq_build_tuning_log(&frame, &extremes));
+  assert(cycleiq_read_tuning_log(&frame, &read));
+  assert(read.phase_target_da == INT16_MIN);
+  assert(read.battery_target_da == INT16_MAX);
+  extremes.page = CYCLEIQ_TUNING_LOG_PAGE_OUTPUT;
+  assert(cycleiq_build_tuning_log(&frame, &extremes));
+  assert(cycleiq_read_tuning_log(&frame, &read));
+  assert(read.phase_cmd_da == INT16_MIN);
+  assert(read.bound == 255u && read.limit_reason == 255u);
+}
+
 static void test_ids(void) {
   /* The agreed IDs, written out so that a wrong constant fails. */
   static const struct {
@@ -777,6 +1305,15 @@ int main(void) {
   test_battery_ranges();
   test_thermals();
   test_thermals_ranges();
+  test_counters();
+  test_counters_rejected();
+  test_info();
+  test_info_rejected();
+  test_info_edges();
+  test_tuning_log();
+  test_tuning_log_unknown_pages();
+  test_tuning_log_not_available();
+  test_tuning_log_ranges();
   test_ids();
   test_other_ids_are_unknown();
   test_frame_from_can();

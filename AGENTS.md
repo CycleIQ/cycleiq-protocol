@@ -146,7 +146,11 @@ Only after the `protocol-change` issue is approved:
    writes the struct. Check every signal whose range is narrower than its type
    with the generated `*_is_in_range()`: the generated pack and unpack don't.
    Compare a C enum with its last value instead, before narrowing it. A signal
-   with an NA value gets a `bool <field>_valid`, as in `cycleiq_live_t`.
+   with an NA value gets a `bool <field>_valid`, as in `cycleiq_live_t`; if
+   its range includes the NA value, the builder has to refuse it itself, as in
+   `cycleiq_build_tuning_log()`. A multiplexed message switches on its page
+   and touches only that page's fields, as in `cycleiq_read_info()`; its page
+   constants go in the header and in `tests/test_header.py`.
 4. Tests and changelog, as above.
 5. `make -C tests clean run`, plus the CI commands above.
 
