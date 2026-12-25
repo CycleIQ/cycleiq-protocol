@@ -432,6 +432,8 @@ struct cycleiq_dbc_walk_t {
 /**
  * Signals in message CONFIG_REQUEST.
  *
+ * On demand, one transaction at a time; resent after 200 ms without a full response, up to 3 times.
+ *
  * All signal values are as on the CAN bus.
  */
 struct cycleiq_dbc_config_request_t {
@@ -652,6 +654,8 @@ struct cycleiq_dbc_rider_t {
     uint16_t rider_power_w;
 
     /**
+     * The ESC considers the rider pedalling.
+     *
      * Range: 0..1 (0..1 -)
      * Scale: 1
      * Offset: 0
@@ -737,6 +741,8 @@ struct cycleiq_dbc_counters_t {
     uint16_t boot_id;
 
     /**
+     * Wheel distance.
+     *
      * Range: 0..4294967295 (0..4294967295 m)
      * Scale: 1
      * Offset: 0
@@ -859,7 +865,7 @@ struct cycleiq_dbc_info_t {
     uint8_t modes_available;
 
     /**
-     * Highest gear; gear 0 always exists.
+     * Highest gear (5 in v1); gear 0 always exists.
      *
      * Range: 1..15 (1..15 -)
      * Scale: 1
@@ -888,6 +894,8 @@ struct cycleiq_dbc_info_t {
 
 /**
  * Signals in message CONFIG_RESPONSE.
+ *
+ * The answer to a request (three frames for DESCRIBE), or unsolicited when storing a write fails.
  *
  * All signal values are as on the CAN bus.
  */

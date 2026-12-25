@@ -7,9 +7,9 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 ([ADR 0012](https://github.com/CycleIQ/.github/blob/main/docs/adr/0012-protocol-v1-design.md),
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
-**Status: design.** The repo has v1's DBC, `gen/` and Python codec, but still
-the v0.1.0 library. The issues that build v1 are grouped under the protocol v1
-epics in this repo.
+**Status: design.** The repo has v1's DBC, `gen/`, `docs/protocol.md` and Python
+codec, but still the v0.1.0 library. The issues that build v1 are grouped under
+the protocol v1 epics in this repo.
 
 ## Principles
 
@@ -61,9 +61,9 @@ v0.1.0 layout in [`AGENTS.md`](../AGENTS.md) holds.
 
 ## The DBC and generated code
 
-- `dbc/cycleiq.dbc` has one `BO_` per message from [spec: frames](spec.md#frames),
+- `dbc/cycleiq.dbc` has one `BO_` per message from [`protocol.md`](protocol.md),
   with extended IDs, DLC 8, little-endian (`@1`) signals, scale 1 and offset 0
-  (the integer units are in the signal names), ranges as in the spec,
+  (the integer units are in the signal names), a range on every signal,
   `VAL_` tables for the enums and NA values, `VAL_TABLE_` tables that name the
   bits of the bit fields, and `SG_ ... M` / `mN` multiplexing for
   counters, info, the config frames and the tuning log. Transmitter nodes are
@@ -228,11 +228,10 @@ header too.
 
 ## Generated docs
 
-`tools/regen.py` also writes `docs/protocol.md`: one table per message (ID,
-priority, sender, period from a DBC attribute, signals with bits, type, unit,
-range, NA and enum values). `--check` covers it. Once it exists,
-[spec: frames](spec.md#frames) is replaced by a link to it, and the README's
-frame table points there too.
+`tools/regen.py` also writes [`docs/protocol.md`](protocol.md): one table per
+message (ID, priority, sender, period from a DBC attribute, signals with bits,
+type, unit, range, NA and enum values, and the DBC's comments), and the bit
+names. `--check` covers it. The spec and the README link to it.
 
 ## CI
 

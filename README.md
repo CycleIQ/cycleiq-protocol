@@ -47,12 +47,13 @@ The state frame is authoritative for the applied gear, modes and walk state;
 the display shows what the ESC reports, not what it asked for.
 
 This table is hand-written from `include/cycleiq_protocol.h` and must be
-updated with every frame change. Protocol v1 will generate it from a DBC file
-([ADR-0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
+updated with every frame change.
 
-**Protocol v1** (not released yet) replaces these frames. Their layout is
-[`dbc/cycleiq.dbc`](dbc/cycleiq.dbc); the design is in
-[`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
+**Protocol v1** (not released yet) replaces these frames. Its frame table is
+[`docs/protocol.md`](docs/protocol.md), generated from
+[`dbc/cycleiq.dbc`](dbc/cycleiq.dbc)
+([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md));
+the design is in [`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
 [`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
 conformance vectors).
 

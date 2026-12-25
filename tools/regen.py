@@ -12,11 +12,40 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DBC = ROOT / "dbc" / "cycleiq.dbc"
+sys.path.insert(0, str(ROOT / "python"))
+
+import cycleiq_protocol as protocol  # noqa: E402
+from cantools.database.can import Message, Signal  # noqa: E402
+
 C_DATABASE_NAME = "cycleiq_dbc"
+FRAME_TABLE = ROOT / "docs" / "protocol.md"
+
+FRAME_TABLE_INTRO = """\
+<!-- Generated from dbc/cycleiq.dbc by tools/regen.py. Do not edit. -->
+
+# CycleIQ protocol v1: frames
+
+The layout of every protocol v1 frame, generated from
+[`dbc/cycleiq.dbc`](../dbc/cycleiq.dbc). When frames are sent and how each side
+behaves is in [`spec.md`](spec.md).
+
+- Every frame is classic CAN with a 29-bit extended ID and 8 data bytes. Bits
+  not listed are reserved: senders write 0, readers ignore them.
+- **Bits** is `start|length`, little-endian, counted from the least significant
+  bit of byte 0.
+- **Type** is `u` (unsigned) or `i` (two's complement) and the length in bits,
+  or `bool`.
+- **Unit** is what one raw step is worth. Range, NA and named values are raw.
+- **Range** is what readers accept, besides NA. Any other value rejects the
+  whole frame.
+- **NA** is the raw value that means "not available".
+- **Page** is the value of the multiplexing signal for which the signal is
+  present.
+"""
 
 
 def generate_c() -> dict[Path, str]:
@@ -28,7 +57,7 @@ def generate_c() -> dict[Path, str]:
                 "--no-floating-point-numbers",
                 "--database-name", C_DATABASE_NAME,
                 "--output-directory", out,
-                str(DBC),
+                str(protocol.DBC_PATH),
             ],
             check=True,
             stdout=subprocess.DEVNULL,
@@ -70,6 +99,120 @@ def integer_only(source: str) -> str:
     return source
 
 
+def generate_frame_table() -> str:
+    """docs/protocol.md: every message, its signals and the bit names."""
+    messages = protocol.DATABASE.messages
+    sections = [
+        FRAME_TABLE_INTRO,
+        "## Messages\n\n"
+        + markdown_table(
+            {
+                "Message": f"[{message.name}](#{message.name.lower()})",
+                "ID": frame_id(message),
+                "Priority": str(priority(message)),
+                "Sender": sender(message),
+                "Period": period(message),
+            }
+            for message in messages
+        ),
+        *(message_section(message) for message in messages),
+        "## Bit names\n\nThe bits of the bit fields above, by the name their "
+        "signal refers to.\n",
+        *(
+            f"### {name}\n\n"
+            + markdown_table(
+                {"Bit": str(bit), "Name": str(label)}
+                for bit, label in sorted(bits.items())
+            )
+            for name, bits in protocol.DATABASE.dbc.value_tables.items()
+        ),
+    ]
+    return "\n".join(sections)
+
+
+def message_section(message: Message) -> str:
+    facts = [
+        f"ID {frame_id(message)}",
+        f"priority {priority(message)}",
+        f"sender {sender(message)}",
+        f"period {period(message)}",
+    ]
+    if message.is_multiplexed():
+        selector = next(s for s in message.signals if s.is_multiplexer)
+        facts.append(f"multiplexed by `{selector.name}`")
+    paragraphs = [f"## {message.name}", ", ".join(facts) + "."]
+    if message.comment:
+        paragraphs.append(message.comment)
+    signals = sorted(
+        message.signals, key=lambda s: (s.multiplexer_ids or [-1], s.start)
+    )
+    paragraphs.append(markdown_table(signal_row(message, s) for s in signals))
+    return "\n\n".join(paragraphs)
+
+
+def signal_row(message: Message, signal: Signal) -> dict[str, str]:
+    na = protocol.NA_VALUES.get((message.name, signal.name))
+    names = ", ".join(
+        f"`{raw}` {label}"
+        for raw, label in sorted((signal.choices or {}).items())
+        if raw != na
+    )
+    return {
+        "Signal": f"`{signal.name}`",
+        "Bits": f"{signal.start}|{signal.length}",
+        "Type": signal_type(signal),
+        "Unit": signal.unit or "",
+        "Range": f"{signal.minimum} to {signal.maximum}",
+        "NA": "" if na is None else str(na),
+        "Page": pages(message, signal),
+        "Meaning": " ".join(filter(None, [signal.comment, names])),
+    }
+
+
+def signal_type(signal: Signal) -> str:
+    if signal.length == 1:
+        return "bool"
+    return f"{'i' if signal.is_signed else 'u'}{signal.length}"
+
+
+def pages(message: Message, signal: Signal) -> str:
+    if not message.is_multiplexed():
+        return ""
+    if not signal.multiplexer_ids:
+        return "all"
+    selector = message.get_signal_by_name(signal.multiplexer_signal)
+    names = selector.choices or {}
+    return ", ".join(
+        f"{page} {names[page]}" if page in names else str(page)
+        for page in signal.multiplexer_ids
+    )
+
+
+def frame_id(message: Message) -> str:
+    return f"`0x{message.frame_id:08X}`"
+
+
+def priority(message: Message) -> int:
+    return message.frame_id >> 24
+
+
+def sender(message: Message) -> str:
+    return ", ".join(message.senders)
+
+
+def period(message: Message) -> str:
+    return f"{message.cycle_time} ms" if message.cycle_time else "none"
+
+
+def markdown_table(rows: Iterable[dict[str, str]]) -> str:
+    """A table of the rows, without the columns that are empty in all of them."""
+    rows = list(rows)
+    columns = [name for name in rows[0] if any(row[name] for row in rows)]
+    lines = [columns, ["---"] * len(columns)]
+    lines += [[row[name].replace("|", r"\|") for name in columns] for row in rows]
+    return "".join(f"| {' | '.join(cells)} |\n" for cells in lines)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -79,9 +222,10 @@ def main() -> int:
     )
     check = parser.parse_args().check
 
+    generated = generate_c() | {FRAME_TABLE: generate_frame_table()}
     outdated = [
         (path, content)
-        for path, content in generate_c().items()
+        for path, content in generated.items()
         if not path.exists() or path.read_text() != content
     ]
     for path, content in outdated:
