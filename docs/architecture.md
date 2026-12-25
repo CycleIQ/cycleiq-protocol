@@ -7,8 +7,9 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 ([ADR 0012](https://github.com/CycleIQ/.github/blob/main/docs/adr/0012-protocol-v1-design.md),
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
-**Status: design.** The repo still holds the v0.1.0 library. The issues that
-build v1 are grouped under the protocol v1 epics in this repo.
+**Status: design.** The repo has v1's DBC, `gen/` and Python codec, but still
+the v0.1.0 library. The issues that build v1 are grouped under the protocol v1
+epics in this repo.
 
 ## Principles
 
@@ -63,12 +64,15 @@ v0.1.0 layout in [`AGENTS.md`](../AGENTS.md) holds.
 - `dbc/cycleiq.dbc` has one `BO_` per message from [spec: frames](spec.md#frames),
   with extended IDs, DLC 8, little-endian (`@1`) signals, scale 1 and offset 0
   (the integer units are in the signal names), ranges as in the spec,
-  `VAL_` tables for the enums, and `SG_ ... M` / `mN` multiplexing for
+  `VAL_` tables for the enums and NA values, `VAL_TABLE_` tables that name the
+  bits of the bit fields, and `SG_ ... M` / `mN` multiplexing for
   counters, info, the config frames and the tuning log. Transmitter nodes are
   `DISPLAY` and `ESC`.
 - `tools/regen.py` runs
   `cantools generate_c_source --no-floating-point-numbers --database-name cycleiq_dbc`
-  into `gen/`. The output is integer-only, allocates nothing, and compiles
+  into `gen/`, and drops the generation time and the
+  `*_is_in_phys_range(double)` helpers, which cantools emits despite that
+  flag. The result is integer-only, allocates nothing, and compiles
   with `-std=c11 -Wall -Wextra -Werror -pedantic` (checked on a draft of the
   v1 frames with cantools 45.3.1).
 - Generated files are committed so consumers build without Python. CI runs
@@ -215,11 +219,11 @@ So the same bytes are checked with each consumer's own compiler and flags.
 ## Python codec
 
 `python/cycleiq_protocol/` is not generated code: cantools has no Python code
-generator. It loads `dbc/cycleiq.dbc` with cantools at run time and adds the
-enums, the NA values and helpers to encode and decode by message name. Its
+generator. It loads `dbc/cycleiq.dbc` with cantools at run time, takes the
+enums and NA values from it, and encodes and decodes by message name. Its
 users are `tools/regen.py` (vector checks, the docs table), the Python tests,
-and capture or bench tools. The Python tests check that each enum in the
-package matches the DBC's `VAL_` tables and the C header.
+and capture or bench tools. The Python tests check each enum against the spec's
+values and the C header.
 
 ## Generated docs
 

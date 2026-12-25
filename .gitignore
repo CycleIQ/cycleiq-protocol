@@ -2,3 +2,5 @@ build/
 *.o
 *.d
 tests/test_protocol
+__pycache__/
+.venv/
