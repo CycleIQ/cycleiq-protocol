@@ -14,6 +14,35 @@ Which ESC and display versions speak which protocol version is in
 
 ## [Unreleased]
 
+Protocol v1: an incompatible wire format. A v1 device and a v0.1.0 device don't
+understand each other.
+
+### Added
+
+- **Breaking:** v1 CAN IDs: `(priority << 24) | (0xC1 << 16) | (source << 8) |
+  message`, with the sender's node instead of the destination. Every frame is 8
+  bytes and little-endian. `cycleiq_msg_of()` maps an ID to its message.
+- Frames, display → ESC, each with a `cycleiq_build_*` and a `cycleiq_read_*`
+  (layout in [`docs/protocol.md`](docs/protocol.md)):
+  - `0x00C16A01` heartbeat: protocol major and minor, sequence number, the ESC
+    boot id last seen
+  - `0x00C16A02` OFF: reason
+  - `0x00C16A03` command: sequence number, command, argument
+  - `0x00C16A04` walk: counter
+- Constants for every v1 enum and bit field.
+
+### Changed
+
+- The library builds from `src/*.c` and `gen/*.c`; `CMakeLists.txt` and
+  `cycleiq_protocol.mk` list both. Only `include/` is on the include path.
+
+### Removed
+
+- **Breaking:** the v0.1.0 frames, with their builders and readers,
+  `cycleiq_frame_init()`, `cycleiq_frame_is_for_node()`, `cycleiq_frame_type()`,
+  the `CYCLEIQ_CAN_FRAME_ID()` ID macros and the `CYCLEIQ_DISPLAY_CAN_ID` and
+  `CYCLEIQ_ESC_CAN_ID` node constants.
+
 ## [0.1.0] - 2026-12-13
 
 The baseline: the first tagged version, naming the wire format that both

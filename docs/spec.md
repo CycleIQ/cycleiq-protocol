@@ -7,8 +7,9 @@ the decisions behind it are in
 How the library, the DBC, the generated code and the conformance vectors fit
 together is in [`architecture.md`](architecture.md).
 
-**Status: design.** Only the DBC and what is generated from it exist so far;
-v0.1.0 (in the [README](../README.md)) is what both consumers run today.
+**Status: design.** The library covers only part of it so far
+([`architecture.md`](architecture.md)); v0.1.0 (in the
+[README](../README.md)) is what both consumers run today.
 [`dbc/cycleiq.dbc`](../dbc/cycleiq.dbc) is the truth for layout, and
 [`protocol.md`](protocol.md) is the frame table generated from it. This file is
 the behaviour spec.
