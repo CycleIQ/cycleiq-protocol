@@ -7,9 +7,9 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 ([ADR 0012](https://github.com/CycleIQ/.github/blob/main/docs/adr/0012-protocol-v1-design.md),
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
-**Status: design.** The repo has v1's DBC, `gen/`, `docs/protocol.md` and Python
-codec, but still the v0.1.0 library. The issues that build v1 are grouped under
-the protocol v1 epics in this repo.
+**Status: design.** The repo has v1's DBC, `gen/`, `docs/protocol.md`, Python
+codec and `vectors/vectors.json`, but still the v0.1.0 library. The issues that
+build v1 are grouped under the protocol v1 epics in this repo.
 
 ## Principles
 
@@ -170,9 +170,9 @@ Bytes that every consumer must decode the same way, checked in three places.
                   "battery_current_da": 0, "motor_current_da": 0 }
     },
     {
-      "name": "state_ride_mode_out_of_range",
+      "name": "state_ride_mode_unknown",
       "id": "0x01C16B10",
-      "data": "21 03 00 00 00 00 00 00",
+      "data": "02 42 00 00 00 00 07 01",
       "expect": "reject"
     }
   ]
@@ -182,16 +182,22 @@ Bytes that every consumer must decode the same way, checked in three places.
 - Every message and every page has at least one `accept` vector with
   non-trivial values in every field, and vectors for its NA values.
 - `reject` vectors cover each class: wrong DLC, an ID one bit off, a value
-  out of range, an unknown closed-enum value. Reserved bits set to 1 are an
-  `accept` vector (readers ignore them).
+  out of range, an unknown closed-enum value. Each has one fault only, and
+  every signal that has invalid values has one. No reader may accept them,
+  whichever message it is for. Reserved bits set to 1 are an `accept` vector
+  (readers ignore them).
 - `null` is the NA value.
+- `tests/test_vectors.py` checks this coverage, so a new message, page or
+  range needs its vectors in the same PR.
 
 ### Checked against the DBC (Python)
 
-`tools/regen.py` loads the DBC with cantools and fails if any `accept`
-vector doesn't round-trip (`decode(data) == fields` and
-`encode(fields) == data`, NA as its raw value). This catches a vector that
-disagrees with the DBC before any C runs.
+`tools/regen.py` (and `--check`) loads the DBC with cantools and fails if any
+`accept` vector doesn't round-trip (`decode(data) == fields` and
+`encode(fields) == data` with its reserved bits cleared, NA as its raw value),
+or if the DBC accepts a `reject` vector. This catches a vector that disagrees
+with the DBC before any C runs. The check is in
+`python/cycleiq_protocol/vectors.py`; the Python tests run it too.
 
 ### Run against the C library, in every repo
 
@@ -268,4 +274,4 @@ never sees a heartbeat and never gives assist.
 | Builders and readers | round trip per message and page; every range edge accepted and one past it rejected; NA; wrong DLC; wrong ID; reserved bits ignored |
 | Helpers | scripted timelines with `now_ms`: stale at exactly three periods, ESC lost at 1 s, a repeated heartbeat `seq` not alive, a resent command not applied twice, give-up after 5 resends, config retry and duplicate detection |
 | Vectors | the runner, with gcc and clang, with sanitizers |
-| Python | the DBC loads; enums match; vectors round-trip |
+| Python | the DBC loads; enums match; vectors agree with the DBC and cover every message, page, NA value and range |
