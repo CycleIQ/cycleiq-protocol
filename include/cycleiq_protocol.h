@@ -79,6 +79,23 @@ typedef enum {
 #define CYCLEIQ_ID_TUNING_LOG                                                  \
   CYCLEIQ_ID(CYCLEIQ_PRIO_TUNING_LOG, CYCLEIQ_NODE_ESC, CYCLEIQ_MSG_TUNING_LOG)
 
+/* Pages of the multiplexed messages. A newer minor version can add pages;
+ * readers reject the ones they don't know. */
+
+#define CYCLEIQ_COUNTER_DISTANCE 0u
+#define CYCLEIQ_COUNTER_ENERGY_DRAWN 1u
+#define CYCLEIQ_COUNTER_ENERGY_REGEN 2u
+#define CYCLEIQ_COUNTER_CHARGE_DRAWN 3u
+#define CYCLEIQ_COUNTER_CHARGE_REGEN 4u
+
+#define CYCLEIQ_INFO_PAGE_PROTOCOL 0u
+#define CYCLEIQ_INFO_PAGE_APP 1u
+#define CYCLEIQ_INFO_PAGE_PARAMS 2u
+
+#define CYCLEIQ_TUNING_LOG_PAGE_INPUTS 0u
+#define CYCLEIQ_TUNING_LOG_PAGE_TARGETS 1u
+#define CYCLEIQ_TUNING_LOG_PAGE_OUTPUT 2u
+
 /* Open enums: uint8_t fields. A newer minor version can add values, so readers
  * pass unknown ones through. */
 
@@ -230,7 +247,11 @@ cycleiq_msg_t cycleiq_msg_of(uint32_t id);
  *
  * A field with a <field>_valid next to it can be "not available" on the wire.
  * If <field>_valid is false, a builder ignores the field and sends the NA
- * value, and a reader has set the field to 0. */
+ * value, and a reader has set the field to 0.
+ *
+ * Counters, info and the tuning log send one page per frame. The struct holds
+ * every page's fields: a builder uses only the selected page's, and a reader
+ * sets only those of the page it read and leaves the others as they were. */
 
 /* Display -> ESC */
 
@@ -320,6 +341,59 @@ typedef struct {
   int8_t fet_c; /* -40 to 127 */
 } cycleiq_thermals_t;
 
+typedef struct {
+  uint8_t counter;  /* the page: CYCLEIQ_COUNTER_* */
+  uint16_t boot_id; /* 1-65535, on every page */
+  /* One per page. They start at 0 at BOOT and only go up. */
+  uint32_t distance_m;
+  uint32_t energy_drawn_mwh;
+  uint32_t energy_regen_mwh;
+  uint32_t charge_drawn_mah;
+  uint32_t charge_regen_mah;
+} cycleiq_counters_t;
+
+typedef struct {
+  uint8_t page; /* CYCLEIQ_INFO_PAGE_* */
+  /* CYCLEIQ_INFO_PAGE_PROTOCOL */
+  uint8_t proto_major;
+  uint8_t proto_minor;
+  uint8_t hw_variant; /* CYCLEIQ_HARDWARE_VARIANT_* */
+  uint16_t boot_id;   /* 1-65535 */
+  uint16_t param_layout;
+  /* CYCLEIQ_INFO_PAGE_APP */
+  uint8_t app_major;
+  uint8_t app_minor;
+  uint8_t app_patch;
+  uint8_t modes_available; /* bit n: CYCLEIQ_ASSIST_MODE_* n */
+  uint8_t gear_count;      /* the highest gear, 1-15 */
+  uint16_t capabilities;   /* CYCLEIQ_CAPABILITY_* bits */
+  /* CYCLEIQ_INFO_PAGE_PARAMS */
+  uint16_t rider_param_id_end; /* one past the highest id */
+} cycleiq_info_t;
+
+/* A sample is three frames, one per page, with the same sample number. */
+typedef struct {
+  uint8_t page; /* CYCLEIQ_TUNING_LOG_PAGE_* */
+  uint8_t sample;
+  /* CYCLEIQ_TUNING_LOG_PAGE_INPUTS */
+  bool cadence_rpm_valid;
+  uint8_t cadence_rpm; /* 0-254 */
+  bool torque_dnm_valid;
+  uint16_t torque_dnm; /* 0-65534 */
+  bool speed_ckph_valid;
+  uint16_t speed_ckph; /* 0-65534 */
+  uint8_t flags;       /* CYCLEIQ_TUNING_FLAG_* bits */
+  /* CYCLEIQ_TUNING_LOG_PAGE_TARGETS */
+  uint16_t f_e4; /* 0-10000 */
+  int16_t phase_target_da;
+  int16_t battery_target_da;
+  /* CYCLEIQ_TUNING_LOG_PAGE_OUTPUT */
+  int16_t phase_cmd_da;
+  uint16_t limit_scale_e4; /* 0-10000 */
+  uint8_t bound;           /* CYCLEIQ_TUNING_BOUND_* */
+  uint8_t limit_reason;    /* CYCLEIQ_LIMIT_REASON_* */
+} cycleiq_tuning_log_t;
+
 bool cycleiq_build_state(cycleiq_frame_t *frame, const cycleiq_state_t *state);
 bool cycleiq_read_state(const cycleiq_frame_t *frame, cycleiq_state_t *state);
 
@@ -338,6 +412,19 @@ bool cycleiq_build_thermals(cycleiq_frame_t *frame,
                             const cycleiq_thermals_t *thermals);
 bool cycleiq_read_thermals(const cycleiq_frame_t *frame,
                            cycleiq_thermals_t *thermals);
+
+bool cycleiq_build_counters(cycleiq_frame_t *frame,
+                            const cycleiq_counters_t *counters);
+bool cycleiq_read_counters(const cycleiq_frame_t *frame,
+                           cycleiq_counters_t *counters);
+
+bool cycleiq_build_info(cycleiq_frame_t *frame, const cycleiq_info_t *info);
+bool cycleiq_read_info(const cycleiq_frame_t *frame, cycleiq_info_t *info);
+
+bool cycleiq_build_tuning_log(cycleiq_frame_t *frame,
+                              const cycleiq_tuning_log_t *log);
+bool cycleiq_read_tuning_log(const cycleiq_frame_t *frame,
+                             cycleiq_tuning_log_t *log);
 
 #ifdef __cplusplus
 }

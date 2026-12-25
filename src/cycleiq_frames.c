@@ -11,8 +11,9 @@
 
 /* The generated pack and unpack functions check only the buffer's size. Range
  * checks below call the generated *_is_in_range() for each signal whose range
- * is narrower than its type; the others can't be out of range. Every NA value
- * is outside its signal's range, so a builder refuses it as a valid value. */
+ * is narrower than its type; the others can't be out of range. A builder
+ * refuses an NA value given as a valid one. Those range checks cover it, except
+ * in the tuning log, whose ranges include the NA values. */
 
 static void cycleiq_frame_start(cycleiq_frame_t *frame, uint32_t id) {
   frame->id = id;
@@ -399,5 +400,253 @@ bool cycleiq_read_thermals(const cycleiq_frame_t *frame,
   thermals->motor_c = motor_valid ? raw.motor_c : 0;
   thermals->fet_c_valid = fet_valid;
   thermals->fet_c = fet_valid ? raw.fet_c : 0;
+  return true;
+}
+
+bool cycleiq_build_counters(cycleiq_frame_t *frame,
+                            const cycleiq_counters_t *counters) {
+  if (frame == NULL || counters == NULL ||
+      !cycleiq_dbc_counters_boot_id_is_in_range(counters->boot_id)) {
+    return false;
+  }
+
+  struct cycleiq_dbc_counters_t raw = {
+      .counter = counters->counter,
+      .boot_id = counters->boot_id,
+  };
+  switch (counters->counter) {
+  case CYCLEIQ_COUNTER_DISTANCE:
+    raw.distance_m = counters->distance_m;
+    break;
+  case CYCLEIQ_COUNTER_ENERGY_DRAWN:
+    raw.energy_drawn_mwh = counters->energy_drawn_mwh;
+    break;
+  case CYCLEIQ_COUNTER_ENERGY_REGEN:
+    raw.energy_regen_mwh = counters->energy_regen_mwh;
+    break;
+  case CYCLEIQ_COUNTER_CHARGE_DRAWN:
+    raw.charge_drawn_mah = counters->charge_drawn_mah;
+    break;
+  case CYCLEIQ_COUNTER_CHARGE_REGEN:
+    raw.charge_regen_mah = counters->charge_regen_mah;
+    break;
+  default:
+    return false;
+  }
+  cycleiq_frame_start(frame, CYCLEIQ_ID_COUNTERS);
+  return cycleiq_dbc_counters_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_counters(const cycleiq_frame_t *frame,
+                           cycleiq_counters_t *counters) {
+  struct cycleiq_dbc_counters_t raw;
+  if (counters == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_COUNTERS) ||
+      cycleiq_dbc_counters_unpack(&raw, frame->data, frame->len) != 0 ||
+      !cycleiq_dbc_counters_boot_id_is_in_range(raw.boot_id)) {
+    return false;
+  }
+
+  switch (raw.counter) {
+  case CYCLEIQ_COUNTER_DISTANCE:
+    counters->distance_m = raw.distance_m;
+    break;
+  case CYCLEIQ_COUNTER_ENERGY_DRAWN:
+    counters->energy_drawn_mwh = raw.energy_drawn_mwh;
+    break;
+  case CYCLEIQ_COUNTER_ENERGY_REGEN:
+    counters->energy_regen_mwh = raw.energy_regen_mwh;
+    break;
+  case CYCLEIQ_COUNTER_CHARGE_DRAWN:
+    counters->charge_drawn_mah = raw.charge_drawn_mah;
+    break;
+  case CYCLEIQ_COUNTER_CHARGE_REGEN:
+    counters->charge_regen_mah = raw.charge_regen_mah;
+    break;
+  default:
+    return false;
+  }
+  counters->counter = raw.counter;
+  counters->boot_id = raw.boot_id;
+  return true;
+}
+
+bool cycleiq_build_info(cycleiq_frame_t *frame, const cycleiq_info_t *info) {
+  if (frame == NULL || info == NULL) {
+    return false;
+  }
+
+  struct cycleiq_dbc_info_t raw = {.page = info->page};
+  switch (info->page) {
+  case CYCLEIQ_INFO_PAGE_PROTOCOL:
+    if (!cycleiq_dbc_info_boot_id_is_in_range(info->boot_id)) {
+      return false;
+    }
+    raw.proto_major = info->proto_major;
+    raw.proto_minor = info->proto_minor;
+    raw.hw_variant = info->hw_variant;
+    raw.boot_id = info->boot_id;
+    raw.param_layout = info->param_layout;
+    break;
+  case CYCLEIQ_INFO_PAGE_APP:
+    if (!cycleiq_dbc_info_gear_count_is_in_range(info->gear_count)) {
+      return false;
+    }
+    raw.app_major = info->app_major;
+    raw.app_minor = info->app_minor;
+    raw.app_patch = info->app_patch;
+    raw.modes_available = info->modes_available;
+    raw.gear_count = info->gear_count;
+    raw.capabilities = info->capabilities;
+    break;
+  case CYCLEIQ_INFO_PAGE_PARAMS:
+    raw.rider_param_id_end = info->rider_param_id_end;
+    break;
+  default:
+    return false;
+  }
+  cycleiq_frame_start(frame, CYCLEIQ_ID_INFO);
+  return cycleiq_dbc_info_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_info(const cycleiq_frame_t *frame, cycleiq_info_t *info) {
+  struct cycleiq_dbc_info_t raw;
+  if (info == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_INFO) ||
+      cycleiq_dbc_info_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  switch (raw.page) {
+  case CYCLEIQ_INFO_PAGE_PROTOCOL:
+    if (!cycleiq_dbc_info_boot_id_is_in_range(raw.boot_id)) {
+      return false;
+    }
+    info->proto_major = raw.proto_major;
+    info->proto_minor = raw.proto_minor;
+    info->hw_variant = raw.hw_variant;
+    info->boot_id = raw.boot_id;
+    info->param_layout = raw.param_layout;
+    break;
+  case CYCLEIQ_INFO_PAGE_APP:
+    if (!cycleiq_dbc_info_gear_count_is_in_range(raw.gear_count)) {
+      return false;
+    }
+    info->app_major = raw.app_major;
+    info->app_minor = raw.app_minor;
+    info->app_patch = raw.app_patch;
+    info->modes_available = raw.modes_available;
+    info->gear_count = raw.gear_count;
+    info->capabilities = raw.capabilities;
+    break;
+  case CYCLEIQ_INFO_PAGE_PARAMS:
+    info->rider_param_id_end = raw.rider_param_id_end;
+    break;
+  default:
+    return false;
+  }
+  info->page = raw.page;
+  return true;
+}
+
+bool cycleiq_build_tuning_log(cycleiq_frame_t *frame,
+                              const cycleiq_tuning_log_t *log) {
+  if (frame == NULL || log == NULL) {
+    return false;
+  }
+
+  struct cycleiq_dbc_tuning_log_t raw = {
+      .page = log->page,
+      .sample = log->sample,
+  };
+  switch (log->page) {
+  case CYCLEIQ_TUNING_LOG_PAGE_INPUTS:
+    if ((log->cadence_rpm_valid &&
+         log->cadence_rpm == CYCLEIQ_DBC_TUNING_LOG_CADENCE_RPM_NA_CHOICE) ||
+        (log->torque_dnm_valid &&
+         log->torque_dnm == CYCLEIQ_DBC_TUNING_LOG_TORQUE_DNM_NA_CHOICE) ||
+        (log->speed_ckph_valid &&
+         log->speed_ckph == CYCLEIQ_DBC_TUNING_LOG_SPEED_CKPH_NA_CHOICE)) {
+      return false;
+    }
+    raw.cadence_rpm = log->cadence_rpm_valid
+                          ? log->cadence_rpm
+                          : CYCLEIQ_DBC_TUNING_LOG_CADENCE_RPM_NA_CHOICE;
+    raw.torque_dnm = log->torque_dnm_valid
+                         ? log->torque_dnm
+                         : CYCLEIQ_DBC_TUNING_LOG_TORQUE_DNM_NA_CHOICE;
+    raw.speed_ckph = log->speed_ckph_valid
+                         ? log->speed_ckph
+                         : CYCLEIQ_DBC_TUNING_LOG_SPEED_CKPH_NA_CHOICE;
+    raw.flags = log->flags;
+    break;
+  case CYCLEIQ_TUNING_LOG_PAGE_TARGETS:
+    if (!cycleiq_dbc_tuning_log_f_e4_is_in_range(log->f_e4)) {
+      return false;
+    }
+    raw.f_e4 = log->f_e4;
+    raw.phase_target_da = log->phase_target_da;
+    raw.battery_target_da = log->battery_target_da;
+    break;
+  case CYCLEIQ_TUNING_LOG_PAGE_OUTPUT:
+    if (!cycleiq_dbc_tuning_log_limit_scale_e4_is_in_range(
+            log->limit_scale_e4)) {
+      return false;
+    }
+    raw.phase_cmd_da = log->phase_cmd_da;
+    raw.limit_scale_e4 = log->limit_scale_e4;
+    raw.bound = log->bound;
+    raw.limit_reason = log->limit_reason;
+    break;
+  default:
+    return false;
+  }
+  cycleiq_frame_start(frame, CYCLEIQ_ID_TUNING_LOG);
+  return cycleiq_dbc_tuning_log_pack(frame->data, &raw, sizeof(frame->data)) >
+         0;
+}
+
+bool cycleiq_read_tuning_log(const cycleiq_frame_t *frame,
+                             cycleiq_tuning_log_t *log) {
+  struct cycleiq_dbc_tuning_log_t raw;
+  if (log == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_TUNING_LOG) ||
+      cycleiq_dbc_tuning_log_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  switch (raw.page) {
+  case CYCLEIQ_TUNING_LOG_PAGE_INPUTS:
+    log->cadence_rpm_valid =
+        raw.cadence_rpm != CYCLEIQ_DBC_TUNING_LOG_CADENCE_RPM_NA_CHOICE;
+    log->cadence_rpm = log->cadence_rpm_valid ? raw.cadence_rpm : 0u;
+    log->torque_dnm_valid =
+        raw.torque_dnm != CYCLEIQ_DBC_TUNING_LOG_TORQUE_DNM_NA_CHOICE;
+    log->torque_dnm = log->torque_dnm_valid ? raw.torque_dnm : 0u;
+    log->speed_ckph_valid =
+        raw.speed_ckph != CYCLEIQ_DBC_TUNING_LOG_SPEED_CKPH_NA_CHOICE;
+    log->speed_ckph = log->speed_ckph_valid ? raw.speed_ckph : 0u;
+    log->flags = raw.flags;
+    break;
+  case CYCLEIQ_TUNING_LOG_PAGE_TARGETS:
+    if (!cycleiq_dbc_tuning_log_f_e4_is_in_range(raw.f_e4)) {
+      return false;
+    }
+    log->f_e4 = raw.f_e4;
+    log->phase_target_da = raw.phase_target_da;
+    log->battery_target_da = raw.battery_target_da;
+    break;
+  case CYCLEIQ_TUNING_LOG_PAGE_OUTPUT:
+    if (!cycleiq_dbc_tuning_log_limit_scale_e4_is_in_range(
+            raw.limit_scale_e4)) {
+      return false;
+    }
+    log->phase_cmd_da = raw.phase_cmd_da;
+    log->limit_scale_e4 = raw.limit_scale_e4;
+    log->bound = raw.bound;
+    log->limit_reason = raw.limit_reason;
+    break;
+  default:
+    return false;
+  }
+  log->page = raw.page;
+  log->sample = raw.sample;
   return true;
 }

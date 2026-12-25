@@ -24,7 +24,14 @@ CONSTANT = re.compile(
     re.MULTILINE,
 )
 
-# CYCLEIQ_<prefix>* constants that aren't from a DBC enum.
+# CYCLEIQ_<prefix>* constants that name a multiplexed message's pages.
+PAGE_PREFIXES = {
+    "COUNTER_": "COUNTERS",
+    "INFO_PAGE_": "INFO",
+    "TUNING_LOG_PAGE_": "TUNING_LOG",
+}
+
+# CYCLEIQ_<prefix>* constants that aren't from the DBC's enums or pages.
 OTHER_PREFIXES = ("NODE_", "PRIO_", "MSG_", "CAN_")
 
 
@@ -45,7 +52,7 @@ ENUMS = {
 def header_constants():
     """{prefix: {name: value}} and the names of the C enum members."""
     # Longest first: COMMAND_RESULT_NONE isn't a COMMAND_.
-    prefixes = sorted([*ENUMS, *OTHER_PREFIXES], key=len, reverse=True)
+    prefixes = sorted([*ENUMS, *PAGE_PREFIXES, *OTHER_PREFIXES], key=len, reverse=True)
     constants = {prefix: {} for prefix in prefixes}
     enum_members = set()
     for match in CONSTANT.finditer(HEADER.read_text()):
@@ -82,6 +89,19 @@ class HeaderTest(unittest.TestCase):
             "CONFIG_KIND_",
         }
         self.assertEqual(self.c_enums, closed | {"MSG_"})
+
+    def test_every_page_has_a_constant(self):
+        for prefix, message_name in PAGE_PREFIXES.items():
+            with self.subTest(message_name):
+                message = protocol.DATABASE.get_message_by_name(message_name)
+                (selector,) = (s for s in message.signals if s.is_multiplexer)
+                pages = {
+                    page
+                    for signal in message.signals
+                    for page in signal.multiplexer_ids or []
+                }
+                self.assertEqual(sorted(self.constants[prefix].values()), sorted(pages))
+                self.assertEqual(selector.maximum, max(pages))
 
     def test_every_message_has_its_number(self):
         expected = {

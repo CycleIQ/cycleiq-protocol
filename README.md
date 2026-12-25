@@ -20,8 +20,8 @@ conformance vectors).
 
 The C library has the v1 IDs and enums, and builders and readers for the frames
 the display sends (heartbeat, OFF, command and walk) and for the ESC's
-telemetry (state, live, rider, battery and thermals). Counters, info, the tuning
-log and the config channel are still to come.
+telemetry (state, live, rider, battery, thermals and counters), info and tuning
+log. The config channel is still to come.
 
 ## Frames in v0.1.0
 
@@ -135,7 +135,8 @@ if (cycleiq_frame_from_can(&frame, rx_id, rx_data, rx_len)) {
 A builder returns `false` if a value is out of range. A reader returns `false`
 unless the ID, the length and every value are valid. A field that can be "not
 available", such as `speed_ckph`, has a `speed_ckph_valid` next to it: check it
-before using the value.
+before using the value. Counters, info and the tuning log send one page per
+frame: check the page (`counter` or `page`) to know which fields were read.
 
 ## Tests
 
