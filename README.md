@@ -124,4 +124,5 @@ make -C tests run
 ```
 
 `AGENTS.md` lists the extra compiler and sanitizer runs that CI does, and the
-Python commands that check protocol v1's DBC and generated code.
+Python commands that check protocol v1's DBC, generated code and conformance
+vectors.

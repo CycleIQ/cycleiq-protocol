@@ -30,11 +30,13 @@ src/cycleiq_protocol.c       the implementation
 tests/test_protocol.c        host tests (assert-based, no framework)
 tests/Makefile               builds and runs the host tests
 tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
+tests/test_vectors.py        Python tests: the vectors against the DBC, what the vectors cover
 dbc/cycleiq.dbc              v1 frame layout: the source of truth
 gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC; never edit by hand
-tools/regen.py               regenerates gen/ and docs/protocol.md; --check fails if out of date
+vectors/vectors.json         v1 conformance vectors: bytes and their decoded values, written by hand
+tools/regen.py               checks the vectors, regenerates gen/ and docs/protocol.md; --check fails if out of date
 tools/requirements.txt       pins cantools, which regen.py and the Python codec need
-python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC
+python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC; the vector check (vectors.py)
 CMakeLists.txt               ESP-IDF component registration (used by peak)
 cycleiq_protocol.mk          Make include (used by bldc)
 README.md                    purpose, frame table, how to consume, how to test
@@ -60,7 +62,7 @@ The DBC's tools need Python 3.10+ and the pinned cantools:
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r tools/requirements.txt
-python3 tools/regen.py            # after every edit of dbc/cycleiq.dbc
+python3 tools/regen.py            # after every edit of dbc/cycleiq.dbc or vectors/vectors.json
 python3 tools/regen.py --check
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```

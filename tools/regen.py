@@ -4,6 +4,9 @@
     python3 tools/regen.py          write them
     python3 tools/regen.py --check  exit 1 if any of them is out of date
 
+Both first check vectors/vectors.json against the DBC, and exit 1 without
+writing anything if a vector disagrees with it.
+
 Needs tools/requirements.txt.
 """
 
@@ -20,6 +23,7 @@ sys.path.insert(0, str(ROOT / "python"))
 
 import cycleiq_protocol as protocol  # noqa: E402
 from cantools.database.can import Message, Signal  # noqa: E402
+from cycleiq_protocol import vectors  # noqa: E402
 
 C_DATABASE_NAME = "cycleiq_dbc"
 FRAME_TABLE = ROOT / "docs" / "protocol.md"
@@ -213,6 +217,16 @@ def markdown_table(rows: Iterable[dict[str, str]]) -> str:
     return "".join(f"| {' | '.join(cells)} |\n" for cells in lines)
 
 
+def vectors_agree_with_dbc() -> bool:
+    """Check the conformance vectors, printing each one that disagrees."""
+    agree = True
+    for vector in vectors.load():
+        if why := vectors.disagreement(vector):
+            print(f"vector {vector.name}: {why}")
+            agree = False
+    return agree
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
@@ -221,6 +235,9 @@ def main() -> int:
         help="write nothing; exit 1 if a committed file is out of date",
     )
     check = parser.parse_args().check
+
+    if not vectors_agree_with_dbc():
+        return 1
 
     generated = generate_c() | {FRAME_TABLE: generate_frame_table()}
     outdated = [

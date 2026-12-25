@@ -1,0 +1,587 @@
+{
+  "protocol": "1.0.0",
+  "vectors": [
+    {
+      "name": "heartbeat_typical",
+      "id": "0x00C16A01",
+      "data": "01 02 c8 ef be 00 00 00",
+      "expect": "accept",
+      "fields": { "proto_major": 1, "proto_minor": 2, "seq": 200, "esc_boot_id": 48879 }
+    },
+    {
+      "name": "heartbeat_no_boot_id_seen",
+      "id": "0x00C16A01",
+      "data": "01 00 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "proto_major": 1, "proto_minor": 0, "seq": 0, "esc_boot_id": 0 }
+    },
+    {
+      "name": "heartbeat_id_source_is_esc",
+      "id": "0x00C16B01",
+      "data": "01 02 c8 ef be 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "heartbeat_empty",
+      "id": "0x00C16A01",
+      "data": "",
+      "expect": "reject"
+    },
+
+    {
+      "name": "off_rider",
+      "id": "0x00C16A02",
+      "data": "00 00 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "reason": 0 }
+    },
+    {
+      "name": "off_display_auto_off",
+      "id": "0x00C16A02",
+      "data": "01 00 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "reason": 1 }
+    },
+
+    {
+      "name": "command_set_mode",
+      "id": "0x00C16A03",
+      "data": "ff 03 02 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "seq": 255, "cmd": 3, "arg": 2 }
+    },
+    {
+      "name": "command_unknown_cmd",
+      "id": "0x00C16A03",
+      "data": "01 c8 09 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "seq": 1, "cmd": 200, "arg": 9 }
+    },
+    {
+      "name": "command_seq_zero",
+      "id": "0x00C16A03",
+      "data": "00 01 00 00 00 00 00 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "walk_typical",
+      "id": "0x00C16A04",
+      "data": "83 00 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "counter": 131 }
+    },
+    {
+      "name": "walk_reserved_bits_set",
+      "id": "0x00C16A04",
+      "data": "83 ff ff ff ff ff ff ff",
+      "expect": "accept",
+      "fields": { "counter": 131 }
+    },
+
+    {
+      "name": "config_request_read",
+      "id": "0x04C16A30",
+      "data": "50 34 12 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "op": 0, "txn": 5, "param_id": 4660 }
+    },
+    {
+      "name": "config_request_read_reserved_bits_set",
+      "id": "0x04C16A30",
+      "data": "50 34 12 ff ff ff ff ff",
+      "expect": "accept",
+      "fields": { "op": 0, "txn": 5, "param_id": 4660 }
+    },
+    {
+      "name": "config_request_write",
+      "id": "0x04C16A30",
+      "data": "f1 02 01 88 a9 cb ed 00",
+      "expect": "accept",
+      "fields": { "op": 1, "txn": 15, "param_id": 258, "value": -305419896 }
+    },
+    {
+      "name": "config_request_describe",
+      "id": "0x04C16A30",
+      "data": "12 07 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "op": 2, "txn": 1, "param_id": 7 }
+    },
+    {
+      "name": "config_request_op_unknown",
+      "id": "0x04C16A30",
+      "data": "13 02 01 00 00 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "config_request_txn_zero",
+      "id": "0x04C16A30",
+      "data": "00 02 01 00 00 00 00 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "state_riding",
+      "id": "0x01C16B10",
+      "data": "02 40 00 00 00 00 07 01",
+      "expect": "accept",
+      "fields": { "gear": 2, "mode": 0, "ride_mode": 0, "walk_active": 0,
+                  "brake": 0, "throttle": 0, "power_state": 2,
+                  "limit_reason": 0, "faults": 0, "vesc_fault": 0,
+                  "cmd_seq": 7, "cmd_result": 1 }
+    },
+    {
+      "name": "state_every_field_set",
+      "id": "0x01C16B10",
+      "data": "13 5d 03 22 01 05 2a 02",
+      "expect": "accept",
+      "fields": { "gear": 3, "mode": 1, "ride_mode": 1, "walk_active": 1,
+                  "brake": 1, "throttle": 1, "power_state": 2,
+                  "limit_reason": 3, "faults": 290, "vesc_fault": 5,
+                  "cmd_seq": 42, "cmd_result": 2 }
+    },
+    {
+      "name": "state_open_enums_unknown",
+      "id": "0x01C16B10",
+      "data": "ff a0 c8 ff ff ff ff 0f",
+      "expect": "accept",
+      "fields": { "gear": 15, "mode": 15, "ride_mode": 0, "walk_active": 0,
+                  "brake": 0, "throttle": 0, "power_state": 5,
+                  "limit_reason": 200, "faults": 65535, "vesc_fault": 255,
+                  "cmd_seq": 255, "cmd_result": 15 }
+    },
+    {
+      "name": "state_reserved_bits_set",
+      "id": "0x01C16B10",
+      "data": "02 40 00 00 00 00 07 f1",
+      "expect": "accept",
+      "fields": { "gear": 2, "mode": 0, "ride_mode": 0, "walk_active": 0,
+                  "brake": 0, "throttle": 0, "power_state": 2,
+                  "limit_reason": 0, "faults": 0, "vesc_fault": 0,
+                  "cmd_seq": 7, "cmd_result": 1 }
+    },
+    {
+      "name": "state_ride_mode_unknown",
+      "id": "0x01C16B10",
+      "data": "02 42 00 00 00 00 07 01",
+      "expect": "reject"
+    },
+    {
+      "name": "state_power_state_unknown",
+      "id": "0x01C16B10",
+      "data": "02 c0 00 00 00 00 07 01",
+      "expect": "reject"
+    },
+    {
+      "name": "state_7_bytes",
+      "id": "0x01C16B10",
+      "data": "02 40 00 00 00 00 07",
+      "expect": "reject"
+    },
+
+    {
+      "name": "live_typical",
+      "id": "0x02C16B11",
+      "data": "e2 09 2c 01 7b 00 c8 00",
+      "expect": "accept",
+      "fields": { "speed_ckph": 2530, "power_w": 300,
+                  "battery_current_da": 123, "motor_current_da": 200 }
+    },
+    {
+      "name": "live_negative",
+      "id": "0x02C16B11",
+      "data": "98 3a d4 fe 85 ff 00 80",
+      "expect": "accept",
+      "fields": { "speed_ckph": 15000, "power_w": -300,
+                  "battery_current_da": -123, "motor_current_da": -32768 }
+    },
+    {
+      "name": "live_speed_na",
+      "id": "0x02C16B11",
+      "data": "ff ff 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "speed_ckph": null, "power_w": 0,
+                  "battery_current_da": 0, "motor_current_da": 0 }
+    },
+    {
+      "name": "live_speed_above_range",
+      "id": "0x02C16B11",
+      "data": "99 3a 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+    {
+      "name": "live_speed_just_below_na",
+      "id": "0x02C16B11",
+      "data": "fe ff 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+    {
+      "name": "live_7_bytes",
+      "id": "0x02C16B11",
+      "data": "e2 09 2c 01 7b 00 c8",
+      "expect": "reject"
+    },
+    {
+      "name": "live_id_message_bit_off",
+      "id": "0x02C16B01",
+      "data": "e2 09 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+    {
+      "name": "live_id_source_bit_off",
+      "id": "0x02C16A11",
+      "data": "e2 09 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+    {
+      "name": "live_id_block_bit_off",
+      "id": "0x02C06B11",
+      "data": "e2 09 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+    {
+      "name": "live_id_priority_bit_off",
+      "id": "0x03C16B11",
+      "data": "e2 09 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+    {
+      "name": "live_id_top_bit_off",
+      "id": "0x12C16B11",
+      "data": "e2 09 2c 01 7b 00 c8 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "rider_typical",
+      "id": "0x03C16B12",
+      "data": "50 c2 01 7a 01 03 00 00",
+      "expect": "accept",
+      "fields": { "cadence_rpm": 80, "torque_dnm": 450, "rider_power_w": 378,
+                  "pedalling": 1, "backwards": 1 }
+    },
+    {
+      "name": "rider_all_na",
+      "id": "0x03C16B12",
+      "data": "ff ff ff ff ff 00 00 00",
+      "expect": "accept",
+      "fields": { "cadence_rpm": null, "torque_dnm": null,
+                  "rider_power_w": null, "pedalling": 0, "backwards": 0 }
+    },
+    {
+      "name": "rider_no_torque_sensor",
+      "id": "0x03C16B12",
+      "data": "50 ff ff ff ff 01 00 00",
+      "expect": "accept",
+      "fields": { "cadence_rpm": 80, "torque_dnm": null,
+                  "rider_power_w": null, "pedalling": 1, "backwards": 0 }
+    },
+    {
+      "name": "rider_cadence_above_range",
+      "id": "0x03C16B12",
+      "data": "fb c2 01 7a 01 01 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "rider_torque_above_range",
+      "id": "0x03C16B12",
+      "data": "50 89 13 7a 01 01 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "rider_power_above_range",
+      "id": "0x03C16B12",
+      "data": "50 c2 01 89 13 01 00 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "battery_typical",
+      "id": "0x03C16B13",
+      "data": "57 72 14 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "soc_pct": 87, "voltage_cv": 5234 }
+    },
+    {
+      "name": "battery_soc_na",
+      "id": "0x03C16B13",
+      "data": "ff 72 14 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "soc_pct": null, "voltage_cv": 5234 }
+    },
+    {
+      "name": "battery_soc_above_range",
+      "id": "0x03C16B13",
+      "data": "65 72 14 00 00 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "battery_voltage_above_range",
+      "id": "0x03C16B13",
+      "data": "57 21 4e 00 00 00 00 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "thermals_typical",
+      "id": "0x03C16B14",
+      "data": "55 fb 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "motor_c": 85, "fet_c": -5 }
+    },
+    {
+      "name": "thermals_range_ends",
+      "id": "0x03C16B14",
+      "data": "d8 7f 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "motor_c": -40, "fet_c": 127 }
+    },
+    {
+      "name": "thermals_motor_na",
+      "id": "0x03C16B14",
+      "data": "80 1e 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "motor_c": null, "fet_c": 30 }
+    },
+    {
+      "name": "thermals_fet_na",
+      "id": "0x03C16B14",
+      "data": "1e 80 00 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "motor_c": 30, "fet_c": null }
+    },
+    {
+      "name": "thermals_motor_below_range",
+      "id": "0x03C16B14",
+      "data": "d7 1e 00 00 00 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "thermals_fet_below_range",
+      "id": "0x03C16B14",
+      "data": "1e d7 00 00 00 00 00 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "counters_distance",
+      "id": "0x03C16B15",
+      "data": "00 34 12 78 56 34 12 00",
+      "expect": "accept",
+      "fields": { "counter": 0, "boot_id": 4660, "distance_m": 305419896 }
+    },
+    {
+      "name": "counters_energy_drawn",
+      "id": "0x03C16B15",
+      "data": "01 34 12 ef cd ab 89 00",
+      "expect": "accept",
+      "fields": { "counter": 1, "boot_id": 4660, "energy_drawn_mwh": 2309737967 }
+    },
+    {
+      "name": "counters_energy_regen",
+      "id": "0x03C16B15",
+      "data": "02 34 12 87 d6 12 00 00",
+      "expect": "accept",
+      "fields": { "counter": 2, "boot_id": 4660, "energy_regen_mwh": 1234567 }
+    },
+    {
+      "name": "counters_charge_drawn",
+      "id": "0x03C16B15",
+      "data": "03 34 12 31 d4 00 00 00",
+      "expect": "accept",
+      "fields": { "counter": 3, "boot_id": 4660, "charge_drawn_mah": 54321 }
+    },
+    {
+      "name": "counters_charge_regen",
+      "id": "0x03C16B15",
+      "data": "04 34 12 ff ff ff ff 00",
+      "expect": "accept",
+      "fields": { "counter": 4, "boot_id": 4660, "charge_regen_mah": 4294967295 }
+    },
+    {
+      "name": "counters_page_unknown",
+      "id": "0x03C16B15",
+      "data": "05 34 12 31 d4 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "counters_boot_id_zero",
+      "id": "0x03C16B15",
+      "data": "00 00 00 78 56 34 12 00",
+      "expect": "reject"
+    },
+
+    {
+      "name": "info_protocol",
+      "id": "0x03C16B16",
+      "data": "00 01 02 02 34 12 07 01",
+      "expect": "accept",
+      "fields": { "page": 0, "proto_major": 1, "proto_minor": 2,
+                  "hw_variant": 2, "boot_id": 4660, "param_layout": 263 }
+    },
+    {
+      "name": "info_app",
+      "id": "0x03C16B16",
+      "data": "01 03 0e 9f 03 05 75 01",
+      "expect": "accept",
+      "fields": { "page": 1, "app_major": 3, "app_minor": 14,
+                  "app_patch": 159, "modes_available": 3, "gear_count": 5,
+                  "capabilities": 373 }
+    },
+    {
+      "name": "info_params",
+      "id": "0x03C16B16",
+      "data": "02 23 01 00 00 00 00 00",
+      "expect": "accept",
+      "fields": { "page": 2, "rider_param_id_end": 291 }
+    },
+    {
+      "name": "info_page_unknown",
+      "id": "0x03C16B16",
+      "data": "03 23 01 00 00 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "info_boot_id_zero",
+      "id": "0x03C16B16",
+      "data": "00 01 02 02 00 00 07 01",
+      "expect": "reject"
+    },
+    {
+      "name": "info_gear_count_zero",
+      "id": "0x03C16B16",
+      "data": "01 03 0e 9f 03 00 75 01",
+      "expect": "reject"
+    },
+    {
+      "name": "info_gear_count_above_range",
+      "id": "0x03C16B16",
+      "data": "01 03 0e 9f 03 10 75 01",
+      "expect": "reject"
+    },
+
+    {
+      "name": "config_response_read_ok",
+      "id": "0x04C16B31",
+      "data": "10 02 01 00 fa 00 00 00",
+      "expect": "accept",
+      "fields": { "op": 0, "txn": 1, "param_id": 258, "status": 0,
+                  "read_value": 250 }
+    },
+    {
+      "name": "config_response_read_busy",
+      "id": "0x04C16B31",
+      "data": "50 02 01 05 88 a9 cb ed",
+      "expect": "accept",
+      "fields": { "op": 0, "txn": 5, "param_id": 258, "status": 5,
+                  "read_value": -305419896 }
+    },
+    {
+      "name": "config_response_write_not_now",
+      "id": "0x04C16B31",
+      "data": "f1 02 01 04 78 56 34 12",
+      "expect": "accept",
+      "fields": { "op": 1, "txn": 15, "param_id": 258, "status": 4,
+                  "write_value": 305419896 }
+    },
+    {
+      "name": "config_response_store_failed_unsolicited",
+      "id": "0x04C16B31",
+      "data": "01 02 01 06 19 00 00 00",
+      "expect": "accept",
+      "fields": { "op": 1, "txn": 0, "param_id": 258, "status": 6,
+                  "write_value": 25 }
+    },
+    {
+      "name": "config_response_desc_meta",
+      "id": "0x04C16B31",
+      "data": "32 02 01 09 02 01 04 03",
+      "expect": "accept",
+      "fields": { "op": 2, "txn": 3, "param_id": 258, "status": 9,
+                  "kind": 2, "decimals": 1, "unit": 4, "flags": 3 }
+    },
+    {
+      "name": "config_response_desc_min",
+      "id": "0x04C16B31",
+      "data": "33 02 01 07 18 fc ff ff",
+      "expect": "accept",
+      "fields": { "op": 3, "txn": 3, "param_id": 258, "status": 7, "min": -1000 }
+    },
+    {
+      "name": "config_response_desc_max",
+      "id": "0x04C16B31",
+      "data": "34 02 01 07 a0 86 01 00",
+      "expect": "accept",
+      "fields": { "op": 4, "txn": 3, "param_id": 258, "status": 7, "max": 100000 }
+    },
+    {
+      "name": "config_response_op_unknown",
+      "id": "0x04C16B31",
+      "data": "35 02 01 00 fa 00 00 00",
+      "expect": "reject"
+    },
+    {
+      "name": "config_response_kind_unknown",
+      "id": "0x04C16B31",
+      "data": "32 02 01 00 03 01 04 03",
+      "expect": "reject"
+    },
+    {
+      "name": "config_response_decimals_above_range",
+      "id": "0x04C16B31",
+      "data": "32 02 01 00 02 07 04 03",
+      "expect": "reject"
+    },
+
+    {
+      "name": "tuning_log_inputs",
+      "id": "0x06C16B40",
+      "data": "00 09 50 c2 01 e2 09 05",
+      "expect": "accept",
+      "fields": { "page": 0, "sample": 9, "cadence_rpm": 80,
+                  "torque_dnm": 450, "speed_ckph": 2530, "flags": 5 }
+    },
+    {
+      "name": "tuning_log_inputs_na",
+      "id": "0x06C16B40",
+      "data": "00 09 ff ff ff ff ff 00",
+      "expect": "accept",
+      "fields": { "page": 0, "sample": 9, "cadence_rpm": null,
+                  "torque_dnm": null, "speed_ckph": null, "flags": 0 }
+    },
+    {
+      "name": "tuning_log_targets",
+      "id": "0x06C16B40",
+      "data": "01 09 4c 1d 6f 02 85 ff",
+      "expect": "accept",
+      "fields": { "page": 1, "sample": 9, "f_e4": 7500,
+                  "phase_target_da": 623, "battery_target_da": -123 }
+    },
+    {
+      "name": "tuning_log_output",
+      "id": "0x06C16B40",
+      "data": "02 09 d4 fe 94 26 01 04",
+      "expect": "accept",
+      "fields": { "page": 2, "sample": 9, "phase_cmd_da": -300,
+                  "limit_scale_e4": 9876, "bound": 1, "limit_reason": 4 }
+    },
+    {
+      "name": "tuning_log_page_unknown",
+      "id": "0x06C16B40",
+      "data": "03 09 d4 fe 94 26 01 04",
+      "expect": "reject"
+    },
+    {
+      "name": "tuning_log_f_above_range",
+      "id": "0x06C16B40",
+      "data": "01 09 11 27 6f 02 85 ff",
+      "expect": "reject"
+    },
+    {
+      "name": "tuning_log_limit_scale_above_range",
+      "id": "0x06C16B40",
+      "data": "02 09 d4 fe 11 27 01 04",
+      "expect": "reject"
+    }
+  ]
+}
