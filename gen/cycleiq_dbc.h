@@ -329,6 +329,8 @@ extern "C" {
  */
 struct cycleiq_dbc_heartbeat_t {
     /**
+     * The display's protocol major.
+     *
      * Range: 0..255 (0..255 -)
      * Scale: 1
      * Offset: 0
@@ -336,6 +338,8 @@ struct cycleiq_dbc_heartbeat_t {
     uint8_t proto_major;
 
     /**
+     * The display's protocol minor.
+     *
      * Range: 0..255 (0..255 -)
      * Scale: 1
      * Offset: 0
@@ -454,6 +458,8 @@ struct cycleiq_dbc_config_request_t {
     uint8_t txn;
 
     /**
+     * Rider parameter id.
+     *
      * Range: 0..65535 (0..65535 -)
      * Scale: 1
      * Offset: 0
@@ -631,6 +637,8 @@ struct cycleiq_dbc_live_t {
  */
 struct cycleiq_dbc_rider_t {
     /**
+     * Crank cadence.
+     *
      * Range: 0..250 (0..250 rpm)
      * Scale: 1
      * Offset: 0
@@ -638,6 +646,8 @@ struct cycleiq_dbc_rider_t {
     uint8_t cadence_rpm;
 
     /**
+     * Rider torque.
+     *
      * Range: 0..5000 (0..5000 0.1 Nm)
      * Scale: 1
      * Offset: 0
@@ -688,6 +698,8 @@ struct cycleiq_dbc_battery_t {
     uint8_t soc_pct;
 
     /**
+     * Battery voltage.
+     *
      * Range: 0..20000 (0..20000 0.01 V)
      * Scale: 1
      * Offset: 0
@@ -702,6 +714,8 @@ struct cycleiq_dbc_battery_t {
  */
 struct cycleiq_dbc_thermals_t {
     /**
+     * Motor temperature.
+     *
      * Range: -40..127 (-40..127 degC)
      * Scale: 1
      * Offset: 0
@@ -750,6 +764,8 @@ struct cycleiq_dbc_counters_t {
     uint32_t distance_m;
 
     /**
+     * Energy drawn from the battery.
+     *
      * Range: 0..4294967295 (0..4294967295 mWh)
      * Scale: 1
      * Offset: 0
@@ -766,6 +782,8 @@ struct cycleiq_dbc_counters_t {
     uint32_t energy_regen_mwh;
 
     /**
+     * Charge drawn from the battery.
+     *
      * Range: 0..4294967295 (0..4294967295 mAh)
      * Scale: 1
      * Offset: 0
@@ -798,6 +816,8 @@ struct cycleiq_dbc_info_t {
     uint8_t page;
 
     /**
+     * The ESC's protocol major.
+     *
      * Range: 0..255 (0..255 -)
      * Scale: 1
      * Offset: 0
@@ -805,6 +825,8 @@ struct cycleiq_dbc_info_t {
     uint8_t proto_major;
 
     /**
+     * ESC app version: major, minor, patch.
+     *
      * Range: 0..255 (0..255 -)
      * Scale: 1
      * Offset: 0
@@ -821,6 +843,8 @@ struct cycleiq_dbc_info_t {
     uint16_t rider_param_id_end;
 
     /**
+     * The ESC's protocol minor.
+     *
      * Range: 0..255 (0..255 -)
      * Scale: 1
      * Offset: 0

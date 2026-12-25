@@ -46,8 +46,8 @@ Every 100 ms from power-on until OFF.
 
 | Signal | Bits | Type | Range | Meaning |
 | --- | --- | --- | --- | --- |
-| `proto_major` | 0\|8 | u8 | 0 to 255 |  |
-| `proto_minor` | 8\|8 | u8 | 0 to 255 |  |
+| `proto_major` | 0\|8 | u8 | 0 to 255 | The display's protocol major. |
+| `proto_minor` | 8\|8 | u8 | 0 to 255 | The display's protocol minor. |
 | `seq` | 16\|8 | u8 | 0 to 255 | +1 per heartbeat, wraps 255 to 0. |
 | `esc_boot_id` | 24\|16 | u16 | 0 to 65535 | The ESC boot id the display last saw; 0 = none. |
 
@@ -93,7 +93,7 @@ On demand, one transaction at a time; resent after 200 ms without a full respons
 | --- | --- | --- | --- | --- | --- |
 | `op` | 0\|4 | u4 | 0 to 2 | all | `0` READ, `1` WRITE, `2` DESCRIBE |
 | `txn` | 4\|4 | u4 | 1 to 15 | all | Transaction number, wraps 15 to 1. |
-| `param_id` | 8\|16 | u16 | 0 to 65535 | all |  |
+| `param_id` | 8\|16 | u16 | 0 to 65535 | all | Rider parameter id. |
 | `value` | 24\|32 | i32 | -2147483648 to 2147483647 | 1 WRITE | The new value, in the parameter's own scale. |
 
 ## STATE
@@ -134,8 +134,8 @@ ID `0x03C16B12`, priority 3, sender ESC, period 100 ms.
 
 | Signal | Bits | Type | Unit | Range | NA | Meaning |
 | --- | --- | --- | --- | --- | --- | --- |
-| `cadence_rpm` | 0\|8 | u8 | rpm | 0 to 250 | 255 |  |
-| `torque_dnm` | 8\|16 | u16 | 0.1 Nm | 0 to 5000 | 65535 |  |
+| `cadence_rpm` | 0\|8 | u8 | rpm | 0 to 250 | 255 | Crank cadence. |
+| `torque_dnm` | 8\|16 | u16 | 0.1 Nm | 0 to 5000 | 65535 | Rider torque. |
 | `rider_power_w` | 24\|16 | u16 | W | 0 to 5000 | 65535 | Rider power from torque and cadence. |
 | `pedalling` | 40\|1 | bool |  | 0 to 1 |  | The ESC considers the rider pedalling. |
 | `backwards` | 41\|1 | bool |  | 0 to 1 |  | Pedalling backwards (2-wire PAS only). |
@@ -147,7 +147,7 @@ ID `0x03C16B13`, priority 3, sender ESC, period 1000 ms.
 | Signal | Bits | Type | Unit | Range | NA | Meaning |
 | --- | --- | --- | --- | --- | --- | --- |
 | `soc_pct` | 0\|8 | u8 | % | 0 to 100 | 255 | State of charge. |
-| `voltage_cv` | 8\|16 | u16 | 0.01 V | 0 to 20000 |  |  |
+| `voltage_cv` | 8\|16 | u16 | 0.01 V | 0 to 20000 |  | Battery voltage. |
 
 ## THERMALS
 
@@ -155,7 +155,7 @@ ID `0x03C16B14`, priority 3, sender ESC, period 1000 ms.
 
 | Signal | Bits | Type | Unit | Range | NA | Meaning |
 | --- | --- | --- | --- | --- | --- | --- |
-| `motor_c` | 0\|8 | i8 | degC | -40 to 127 | -128 |  |
+| `motor_c` | 0\|8 | i8 | degC | -40 to 127 | -128 | Motor temperature. |
 | `fet_c` | 8\|8 | i8 | degC | -40 to 127 | -128 | Controller (FET) temperature. |
 
 ## COUNTERS
@@ -169,9 +169,9 @@ Each page once per second. Counters start at 0 at BOOT and only go up within a b
 | `counter` | 0\|8 | u8 |  | 0 to 4 | all |  |
 | `boot_id` | 8\|16 | u16 |  | 1 to 65535 | all |  |
 | `distance_m` | 24\|32 | u32 | m | 0 to 4294967295 | 0 | Wheel distance. |
-| `energy_drawn_mwh` | 24\|32 | u32 | mWh | 0 to 4294967295 | 1 |  |
+| `energy_drawn_mwh` | 24\|32 | u32 | mWh | 0 to 4294967295 | 1 | Energy drawn from the battery. |
 | `energy_regen_mwh` | 24\|32 | u32 | mWh | 0 to 4294967295 | 2 | 0 in v1: no regen. |
-| `charge_drawn_mah` | 24\|32 | u32 | mAh | 0 to 4294967295 | 3 |  |
+| `charge_drawn_mah` | 24\|32 | u32 | mAh | 0 to 4294967295 | 3 | Charge drawn from the battery. |
 | `charge_regen_mah` | 24\|32 | u32 | mAh | 0 to 4294967295 | 4 | 0 in v1: no regen. |
 
 ## INFO
@@ -183,12 +183,12 @@ All pages at BOOT, on sync, on a boot-id mismatch and when page 1 changes.
 | Signal | Bits | Type | Range | Page | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `page` | 0\|8 | u8 | 0 to 2 | all |  |
-| `proto_major` | 8\|8 | u8 | 0 to 255 | 0 |  |
-| `proto_minor` | 16\|8 | u8 | 0 to 255 | 0 |  |
+| `proto_major` | 8\|8 | u8 | 0 to 255 | 0 | The ESC's protocol major. |
+| `proto_minor` | 16\|8 | u8 | 0 to 255 | 0 | The ESC's protocol minor. |
 | `hw_variant` | 24\|8 | u8 | 0 to 255 | 0 | `0` UNKNOWN, `1` CYCLEIQ_MINI, `2` CYCLEIQ_75_100 |
 | `boot_id` | 32\|16 | u16 | 1 to 65535 | 0 |  |
 | `param_layout` | 48\|16 | u16 | 0 to 65535 | 0 | Parameter-layout version; changes whenever the rider index does. |
-| `app_major` | 8\|8 | u8 | 0 to 255 | 1 |  |
+| `app_major` | 8\|8 | u8 | 0 to 255 | 1 | ESC app version: major, minor, patch. |
 | `app_minor` | 16\|8 | u8 | 0 to 255 | 1 |  |
 | `app_patch` | 24\|8 | u8 | 0 to 255 | 1 |  |
 | `modes_available` | 32\|8 | u8 | 0 to 255 | 1 | Bit n set: assist mode n (STATE mode) is available. |
