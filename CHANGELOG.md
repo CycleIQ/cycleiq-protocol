@@ -29,6 +29,16 @@ understand each other.
   - `0x00C16A02` OFF: reason
   - `0x00C16A03` command: sequence number, command, argument
   - `0x00C16A04` walk: counter
+- Telemetry frames, ESC → display. A field the ESC can't measure is sent as its
+  NA value; in the C structs, `<field>_valid` is then false:
+  - `0x01C16B10` state: gear, assist mode, ride mode, walk, brake and throttle
+    flags, power state, assist-limited reason, faults, VESC fault code, and the
+    last command's sequence number and result
+  - `0x02C16B11` live: speed (or NA), power, battery and motor current
+  - `0x03C16B12` rider: cadence, torque and rider power (each or NA), pedalling
+    and backwards flags
+  - `0x03C16B13` battery: charge % (or NA), voltage
+  - `0x03C16B14` thermals: motor and FET °C (each or NA)
 - Constants for every v1 enum and bit field.
 
 ### Changed

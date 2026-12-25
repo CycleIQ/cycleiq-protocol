@@ -226,7 +226,11 @@ cycleiq_msg_t cycleiq_msg_of(uint32_t id);
  * A builder returns false if a value is out of range, and then leaves the
  * frame untouched. A reader returns false unless the ID, the length and every
  * value are valid, and then leaves the struct untouched. Readers ignore
- * reserved bits. */
+ * reserved bits.
+ *
+ * A field with a <field>_valid next to it can be "not available" on the wire.
+ * If <field>_valid is false, a builder ignores the field and sends the NA
+ * value, and a reader has set the field to 0. */
 
 /* Display -> ESC */
 
@@ -266,6 +270,74 @@ bool cycleiq_read_command(const cycleiq_frame_t *frame,
 
 bool cycleiq_build_walk(cycleiq_frame_t *frame, const cycleiq_walk_t *walk);
 bool cycleiq_read_walk(const cycleiq_frame_t *frame, cycleiq_walk_t *walk);
+
+/* ESC -> display */
+
+typedef struct {
+  uint8_t gear; /* applied, 0-15; 0 = no assist */
+  uint8_t mode; /* applied, 0-15; CYCLEIQ_ASSIST_MODE_* */
+  cycleiq_ride_mode_t ride_mode;
+  bool walk_active; /* walk is driving the motor */
+  bool brake;       /* false when no brake input is fitted */
+  bool throttle;    /* reserved, always false in v1 */
+  cycleiq_power_state_t power_state;
+  uint8_t limit_reason; /* CYCLEIQ_LIMIT_REASON_* */
+  uint16_t faults;      /* latched; CYCLEIQ_FAULT_* bits */
+  uint8_t vesc_fault;   /* VESC's mc_fault_code; 0 = none */
+  uint8_t cmd_seq;      /* the last command received; 0 = none since BOOT */
+  uint8_t cmd_result;   /* of cmd_seq, 0-15; CYCLEIQ_COMMAND_RESULT_* */
+} cycleiq_state_t;
+
+typedef struct {
+  bool speed_ckph_valid;
+  uint16_t speed_ckph;        /* 0-15000 */
+  int16_t power_w;            /* positive when drawing from the battery */
+  int16_t battery_current_da; /* positive when drawing from the battery */
+  int16_t motor_current_da;   /* phase current */
+} cycleiq_live_t;
+
+typedef struct {
+  bool cadence_rpm_valid;
+  uint8_t cadence_rpm; /* 0-250 */
+  bool torque_dnm_valid;
+  uint16_t torque_dnm; /* 0-5000 */
+  bool rider_power_w_valid;
+  uint16_t rider_power_w; /* 0-5000 */
+  bool pedalling;
+  bool backwards; /* 2-wire PAS only */
+} cycleiq_rider_t;
+
+typedef struct {
+  bool soc_pct_valid;
+  uint8_t soc_pct;     /* 0-100 */
+  uint16_t voltage_cv; /* 0-20000 */
+} cycleiq_battery_t;
+
+typedef struct {
+  bool motor_c_valid;
+  int8_t motor_c; /* -40 to 127 */
+  bool fet_c_valid;
+  int8_t fet_c; /* -40 to 127 */
+} cycleiq_thermals_t;
+
+bool cycleiq_build_state(cycleiq_frame_t *frame, const cycleiq_state_t *state);
+bool cycleiq_read_state(const cycleiq_frame_t *frame, cycleiq_state_t *state);
+
+bool cycleiq_build_live(cycleiq_frame_t *frame, const cycleiq_live_t *live);
+bool cycleiq_read_live(const cycleiq_frame_t *frame, cycleiq_live_t *live);
+
+bool cycleiq_build_rider(cycleiq_frame_t *frame, const cycleiq_rider_t *rider);
+bool cycleiq_read_rider(const cycleiq_frame_t *frame, cycleiq_rider_t *rider);
+
+bool cycleiq_build_battery(cycleiq_frame_t *frame,
+                           const cycleiq_battery_t *battery);
+bool cycleiq_read_battery(const cycleiq_frame_t *frame,
+                          cycleiq_battery_t *battery);
+
+bool cycleiq_build_thermals(cycleiq_frame_t *frame,
+                            const cycleiq_thermals_t *thermals);
+bool cycleiq_read_thermals(const cycleiq_frame_t *frame,
+                           cycleiq_thermals_t *thermals);
 
 #ifdef __cplusplus
 }

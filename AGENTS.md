@@ -145,6 +145,8 @@ Only after the `protocol-change` issue is approved:
    pointers, then `cycleiq_frame_is()`, unpacks, and checks ranges before it
    writes the struct. Check every signal whose range is narrower than its type
    with the generated `*_is_in_range()`: the generated pack and unpack don't.
+   Compare a C enum with its last value instead, before narrowing it. A signal
+   with an NA value gets a `bool <field>_valid`, as in `cycleiq_live_t`.
 4. Tests and changelog, as above.
 5. `make -C tests clean run`, plus the CI commands above.
 

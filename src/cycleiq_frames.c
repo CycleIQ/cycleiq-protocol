@@ -11,7 +11,8 @@
 
 /* The generated pack and unpack functions check only the buffer's size. Range
  * checks below call the generated *_is_in_range() for each signal whose range
- * is narrower than its type; the others can't be out of range. */
+ * is narrower than its type; the others can't be out of range. Every NA value
+ * is outside its signal's range, so a builder refuses it as a valid value. */
 
 static void cycleiq_frame_start(cycleiq_frame_t *frame, uint32_t id) {
   frame->id = id;
@@ -161,5 +162,242 @@ bool cycleiq_read_walk(const cycleiq_frame_t *frame, cycleiq_walk_t *walk) {
   }
 
   walk->counter = raw.counter;
+  return true;
+}
+
+bool cycleiq_build_state(cycleiq_frame_t *frame, const cycleiq_state_t *state) {
+  /* The C enums are compared at full width: narrowed to the generated
+   * functions' uint8_t, 256 would pass as 0. */
+  if (frame == NULL || state == NULL ||
+      !cycleiq_dbc_state_gear_is_in_range(state->gear) ||
+      !cycleiq_dbc_state_mode_is_in_range(state->mode) ||
+      (unsigned)state->ride_mode > CYCLEIQ_RIDE_MODE_MOUNTAIN ||
+      (unsigned)state->power_state > CYCLEIQ_POWER_STATE_FAULT ||
+      !cycleiq_dbc_state_cmd_result_is_in_range(state->cmd_result)) {
+    return false;
+  }
+
+  const struct cycleiq_dbc_state_t raw = {
+      .gear = state->gear,
+      .mode = state->mode,
+      .ride_mode = (uint8_t)state->ride_mode,
+      .walk_active = state->walk_active,
+      .brake = state->brake,
+      .throttle = state->throttle,
+      .power_state = (uint8_t)state->power_state,
+      .limit_reason = state->limit_reason,
+      .faults = state->faults,
+      .vesc_fault = state->vesc_fault,
+      .cmd_seq = state->cmd_seq,
+      .cmd_result = state->cmd_result,
+  };
+  cycleiq_frame_start(frame, CYCLEIQ_ID_STATE);
+  return cycleiq_dbc_state_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_state(const cycleiq_frame_t *frame, cycleiq_state_t *state) {
+  struct cycleiq_dbc_state_t raw;
+  if (state == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_STATE) ||
+      cycleiq_dbc_state_unpack(&raw, frame->data, frame->len) != 0 ||
+      !cycleiq_dbc_state_ride_mode_is_in_range(raw.ride_mode) ||
+      !cycleiq_dbc_state_power_state_is_in_range(raw.power_state)) {
+    return false;
+  }
+
+  state->gear = raw.gear;
+  state->mode = raw.mode;
+  state->ride_mode = (cycleiq_ride_mode_t)raw.ride_mode;
+  state->walk_active = raw.walk_active != 0u;
+  state->brake = raw.brake != 0u;
+  state->throttle = raw.throttle != 0u;
+  state->power_state = (cycleiq_power_state_t)raw.power_state;
+  state->limit_reason = raw.limit_reason;
+  state->faults = raw.faults;
+  state->vesc_fault = raw.vesc_fault;
+  state->cmd_seq = raw.cmd_seq;
+  state->cmd_result = raw.cmd_result;
+  return true;
+}
+
+bool cycleiq_build_live(cycleiq_frame_t *frame, const cycleiq_live_t *live) {
+  if (frame == NULL || live == NULL ||
+      (live->speed_ckph_valid &&
+       !cycleiq_dbc_live_speed_ckph_is_in_range(live->speed_ckph))) {
+    return false;
+  }
+
+  const struct cycleiq_dbc_live_t raw = {
+      .speed_ckph = live->speed_ckph_valid
+                        ? live->speed_ckph
+                        : CYCLEIQ_DBC_LIVE_SPEED_CKPH_NA_CHOICE,
+      .power_w = live->power_w,
+      .battery_current_da = live->battery_current_da,
+      .motor_current_da = live->motor_current_da,
+  };
+  cycleiq_frame_start(frame, CYCLEIQ_ID_LIVE);
+  return cycleiq_dbc_live_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_live(const cycleiq_frame_t *frame, cycleiq_live_t *live) {
+  struct cycleiq_dbc_live_t raw;
+  if (live == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_LIVE) ||
+      cycleiq_dbc_live_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  const bool speed_valid =
+      raw.speed_ckph != CYCLEIQ_DBC_LIVE_SPEED_CKPH_NA_CHOICE;
+  if (speed_valid && !cycleiq_dbc_live_speed_ckph_is_in_range(raw.speed_ckph)) {
+    return false;
+  }
+
+  live->speed_ckph_valid = speed_valid;
+  live->speed_ckph = speed_valid ? raw.speed_ckph : 0u;
+  live->power_w = raw.power_w;
+  live->battery_current_da = raw.battery_current_da;
+  live->motor_current_da = raw.motor_current_da;
+  return true;
+}
+
+bool cycleiq_build_rider(cycleiq_frame_t *frame, const cycleiq_rider_t *rider) {
+  if (frame == NULL || rider == NULL ||
+      (rider->cadence_rpm_valid &&
+       !cycleiq_dbc_rider_cadence_rpm_is_in_range(rider->cadence_rpm)) ||
+      (rider->torque_dnm_valid &&
+       !cycleiq_dbc_rider_torque_dnm_is_in_range(rider->torque_dnm)) ||
+      (rider->rider_power_w_valid &&
+       !cycleiq_dbc_rider_rider_power_w_is_in_range(rider->rider_power_w))) {
+    return false;
+  }
+
+  const struct cycleiq_dbc_rider_t raw = {
+      .cadence_rpm = rider->cadence_rpm_valid
+                         ? rider->cadence_rpm
+                         : CYCLEIQ_DBC_RIDER_CADENCE_RPM_NA_CHOICE,
+      .torque_dnm = rider->torque_dnm_valid
+                        ? rider->torque_dnm
+                        : CYCLEIQ_DBC_RIDER_TORQUE_DNM_NA_CHOICE,
+      .rider_power_w = rider->rider_power_w_valid
+                           ? rider->rider_power_w
+                           : CYCLEIQ_DBC_RIDER_RIDER_POWER_W_NA_CHOICE,
+      .pedalling = rider->pedalling,
+      .backwards = rider->backwards,
+  };
+  cycleiq_frame_start(frame, CYCLEIQ_ID_RIDER);
+  return cycleiq_dbc_rider_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_rider(const cycleiq_frame_t *frame, cycleiq_rider_t *rider) {
+  struct cycleiq_dbc_rider_t raw;
+  if (rider == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_RIDER) ||
+      cycleiq_dbc_rider_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  const bool cadence_valid =
+      raw.cadence_rpm != CYCLEIQ_DBC_RIDER_CADENCE_RPM_NA_CHOICE;
+  const bool torque_valid =
+      raw.torque_dnm != CYCLEIQ_DBC_RIDER_TORQUE_DNM_NA_CHOICE;
+  const bool power_valid =
+      raw.rider_power_w != CYCLEIQ_DBC_RIDER_RIDER_POWER_W_NA_CHOICE;
+  if ((cadence_valid &&
+       !cycleiq_dbc_rider_cadence_rpm_is_in_range(raw.cadence_rpm)) ||
+      (torque_valid &&
+       !cycleiq_dbc_rider_torque_dnm_is_in_range(raw.torque_dnm)) ||
+      (power_valid &&
+       !cycleiq_dbc_rider_rider_power_w_is_in_range(raw.rider_power_w))) {
+    return false;
+  }
+
+  rider->cadence_rpm_valid = cadence_valid;
+  rider->cadence_rpm = cadence_valid ? raw.cadence_rpm : 0u;
+  rider->torque_dnm_valid = torque_valid;
+  rider->torque_dnm = torque_valid ? raw.torque_dnm : 0u;
+  rider->rider_power_w_valid = power_valid;
+  rider->rider_power_w = power_valid ? raw.rider_power_w : 0u;
+  rider->pedalling = raw.pedalling != 0u;
+  rider->backwards = raw.backwards != 0u;
+  return true;
+}
+
+bool cycleiq_build_battery(cycleiq_frame_t *frame,
+                           const cycleiq_battery_t *battery) {
+  if (frame == NULL || battery == NULL ||
+      (battery->soc_pct_valid &&
+       !cycleiq_dbc_battery_soc_pct_is_in_range(battery->soc_pct)) ||
+      !cycleiq_dbc_battery_voltage_cv_is_in_range(battery->voltage_cv)) {
+    return false;
+  }
+
+  const struct cycleiq_dbc_battery_t raw = {
+      .soc_pct = battery->soc_pct_valid ? battery->soc_pct
+                                        : CYCLEIQ_DBC_BATTERY_SOC_PCT_NA_CHOICE,
+      .voltage_cv = battery->voltage_cv,
+  };
+  cycleiq_frame_start(frame, CYCLEIQ_ID_BATTERY);
+  return cycleiq_dbc_battery_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_battery(const cycleiq_frame_t *frame,
+                          cycleiq_battery_t *battery) {
+  struct cycleiq_dbc_battery_t raw;
+  if (battery == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_BATTERY) ||
+      cycleiq_dbc_battery_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  const bool soc_valid = raw.soc_pct != CYCLEIQ_DBC_BATTERY_SOC_PCT_NA_CHOICE;
+  if ((soc_valid && !cycleiq_dbc_battery_soc_pct_is_in_range(raw.soc_pct)) ||
+      !cycleiq_dbc_battery_voltage_cv_is_in_range(raw.voltage_cv)) {
+    return false;
+  }
+
+  battery->soc_pct_valid = soc_valid;
+  battery->soc_pct = soc_valid ? raw.soc_pct : 0u;
+  battery->voltage_cv = raw.voltage_cv;
+  return true;
+}
+
+bool cycleiq_build_thermals(cycleiq_frame_t *frame,
+                            const cycleiq_thermals_t *thermals) {
+  if (frame == NULL || thermals == NULL ||
+      (thermals->motor_c_valid &&
+       !cycleiq_dbc_thermals_motor_c_is_in_range(thermals->motor_c)) ||
+      (thermals->fet_c_valid &&
+       !cycleiq_dbc_thermals_fet_c_is_in_range(thermals->fet_c))) {
+    return false;
+  }
+
+  const struct cycleiq_dbc_thermals_t raw = {
+      .motor_c = thermals->motor_c_valid
+                     ? thermals->motor_c
+                     : CYCLEIQ_DBC_THERMALS_MOTOR_C_NA_CHOICE,
+      .fet_c = thermals->fet_c_valid ? thermals->fet_c
+                                     : CYCLEIQ_DBC_THERMALS_FET_C_NA_CHOICE,
+  };
+  cycleiq_frame_start(frame, CYCLEIQ_ID_THERMALS);
+  return cycleiq_dbc_thermals_pack(frame->data, &raw, sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_thermals(const cycleiq_frame_t *frame,
+                           cycleiq_thermals_t *thermals) {
+  struct cycleiq_dbc_thermals_t raw;
+  if (thermals == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_THERMALS) ||
+      cycleiq_dbc_thermals_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  const bool motor_valid =
+      raw.motor_c != CYCLEIQ_DBC_THERMALS_MOTOR_C_NA_CHOICE;
+  const bool fet_valid = raw.fet_c != CYCLEIQ_DBC_THERMALS_FET_C_NA_CHOICE;
+  if ((motor_valid && !cycleiq_dbc_thermals_motor_c_is_in_range(raw.motor_c)) ||
+      (fet_valid && !cycleiq_dbc_thermals_fet_c_is_in_range(raw.fet_c))) {
+    return false;
+  }
+
+  thermals->motor_c_valid = motor_valid;
+  thermals->motor_c = motor_valid ? raw.motor_c : 0;
+  thermals->fet_c_valid = fet_valid;
+  thermals->fet_c = fet_valid ? raw.fet_c : 0;
   return true;
 }
