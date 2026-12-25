@@ -47,7 +47,8 @@ vectors/vectors.json             conformance vectors: the source
 vectors/cycleiq_vectors.{h,c}    generated C tables and runner, committed
 python/cycleiq_protocol/         Python codec: the DBC through cantools, enums, NA
 tools/regen.py                   regenerates gen/, vectors/*.c|h and docs/protocol.md; --check
-tools/requirements.txt           cantools==45.3.1 (pinned: its output differs between versions)
+tools/bench.py                   stands in for the display on the bench (tools/README.md)
+tools/requirements.txt           cantools==45.3.1 (pinned: its output differs between versions), python-can
 tests/                           C host tests (as today) and Python tests
 docs/spec.md                     behaviour spec (this design)
 docs/architecture.md             this file
@@ -231,6 +232,13 @@ users are `tools/regen.py` (vector checks, the docs table), the Python tests,
 and capture or bench tools. The Python tests check each enum against the spec's
 values and, once CycleIQ/cycleiq-protocol#19 adds the v1 C header, against that
 header too.
+
+`python/cycleiq_protocol/display.py` is the display's side of `spec.md` in
+Python: heartbeat, sync, commands, walk, config, OFF and staleness, with time
+as an argument and no I/O. `tools/bench.py` puts a bus, a log and a keyboard
+around it to drive an ESC on the bench before a v1 display exists. It is a
+bench stand-in, not a reference: when it disagrees with the spec, the spec
+wins.
 
 ## Generated docs
 

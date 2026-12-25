@@ -31,12 +31,16 @@ tests/test_protocol.c        host tests (assert-based, no framework)
 tests/Makefile               builds and runs the host tests
 tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
 tests/test_vectors.py        Python tests: the vectors against the DBC, what the vectors cover
+tests/test_display.py        Python tests: the display's behaviour (display.py) against docs/spec.md
+tests/test_bench.py          Python tests: the bench tool against a fake ESC on a virtual bus
 dbc/cycleiq.dbc              v1 frame layout: the source of truth
 gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC; never edit by hand
 vectors/vectors.json         v1 conformance vectors: bytes and their decoded values, written by hand
 tools/regen.py               checks the vectors, regenerates gen/ and docs/protocol.md; --check fails if out of date
-tools/requirements.txt       pins cantools, which regen.py and the Python codec need
-python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC; the vector check (vectors.py)
+tools/bench.py               stands in for the display on the bench, over a USB-CAN adapter
+tools/README.md              how to run bench.py
+tools/requirements.txt       pins cantools and python-can, which the Python tools and tests need
+python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC; the vector check (vectors.py); the display's side of the spec (display.py)
 CMakeLists.txt               ESP-IDF component registration (used by peak)
 cycleiq_protocol.mk          Make include (used by bldc)
 README.md                    purpose, frame table, how to consume, how to test
@@ -57,7 +61,7 @@ There is nothing to build on its own; the tests compile the library and
 make -C tests run
 ```
 
-The DBC's tools need Python 3.10+ and the pinned cantools:
+The Python tools and tests need Python 3.10+ and the pinned packages:
 
 ```sh
 python3 -m venv .venv && . .venv/bin/activate
