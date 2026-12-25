@@ -1,4 +1,4 @@
 idf_component_register(
-  SRCS "src/cycleiq_protocol.c"
+  SRC_DIRS "src" "gen"
   INCLUDE_DIRS "include"
 )

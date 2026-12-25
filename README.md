@@ -8,16 +8,33 @@ allocation.
 
 Agents: read [`AGENTS.md`](AGENTS.md) before changing anything.
 
-## Frames
+## Protocol v1
+
+`main` holds protocol v1, which is **not released yet**. Its frame table is
+[`docs/protocol.md`](docs/protocol.md), generated from
+[`dbc/cycleiq.dbc`](dbc/cycleiq.dbc)
+([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md));
+the design is in [`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
+[`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
+conformance vectors).
+
+The C library has the v1 IDs and enums, and builders and readers for the frames
+the display sends: heartbeat, OFF, command and walk. The ESC's frames and the
+config channel are still to come.
+
+## Frames in v0.1.0
+
+Both consumers still run
+[`v0.1.0`](https://github.com/CycleIQ/cycleiq-protocol/tree/v0.1.0). Its frames
+are below; the library on `main` no longer builds or reads them.
 
 Classic CAN with 29-bit extended IDs. The **destination** node is in ID bits
-8..15 and the packet type in bits 0..7:
-`id = (destination << 8) | type` (`CYCLEIQ_CAN_FRAME_ID()`).
+8..15 and the packet type in bits 0..7: `id = (destination << 8) | type`.
 
 | Node | ID |
 | --- | --- |
-| Display | `0x6A` (`CYCLEIQ_DISPLAY_CAN_ID`) |
-| ESC | `0x6B` (`CYCLEIQ_ESC_CAN_ID`) |
+| Display | `0x6A` |
+| ESC | `0x6B` |
 
 Multi-byte values are **big-endian**. Readers reject a frame unless its
 destination node, type, exact length and every value range match.
@@ -45,17 +62,6 @@ destination node, type, exact length and every value range match.
 
 The state frame is authoritative for the applied gear, modes and walk state;
 the display shows what the ESC reports, not what it asked for.
-
-This table is hand-written from `include/cycleiq_protocol.h` and must be
-updated with every frame change.
-
-**Protocol v1** (not released yet) replaces these frames. Its frame table is
-[`docs/protocol.md`](docs/protocol.md), generated from
-[`dbc/cycleiq.dbc`](dbc/cycleiq.dbc)
-([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md));
-the design is in [`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
-[`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
-conformance vectors).
 
 ## Using it
 
@@ -85,7 +91,7 @@ idf_component_register(SRCS "esc.c"
 
 ### As a Make include
 
-`cycleiq_protocol.mk` appends the source to `APPSRC` and the header folder to
+`cycleiq_protocol.mk` appends the sources to `APPSRC` and the header folder to
 `APPINC` (the variables the VESC firmware build uses). Set
 `CYCLEIQ_PROTOCOL_DIR` if the submodule isn't at `external/cycleiq-protocol`:
 
@@ -98,22 +104,35 @@ include $(CYCLEIQ_PROTOCOL_DIR)/cycleiq_protocol.mk
 
 ### Example
 
+This is the v1 API on `main`; v0.1.0's is in its tag's README.
+
 ```c
 #include "cycleiq_protocol.h"
 
+/* Display: send a command. */
 cycleiq_frame_t frame;
-if (cycleiq_set_walk(&frame, true)) {
+const cycleiq_command_t gear_up = {.seq = 1, .cmd = CYCLEIQ_COMMAND_GEAR_UP};
+if (cycleiq_build_command(&frame, &gear_up)) {
   can_send_extended(frame.id, frame.data, frame.len);  /* your driver */
 }
 
-/* On receive: */
-uint16_t speed_ckph;
-int16_t power_w;
-cycleiq_frame_from_can(&frame, rx_id, rx_data, rx_len);
-if (cycleiq_read_live(&frame, &speed_ckph, &power_w)) {
-  /* use the values */
+/* ESC: receive an extended-ID frame. */
+cycleiq_command_t command;
+if (cycleiq_frame_from_can(&frame, rx_id, rx_data, rx_len)) {
+  switch (cycleiq_msg_of(frame.id)) {
+  case CYCLEIQ_MSG_COMMAND:
+    if (cycleiq_read_command(&frame, &command)) {
+      /* use command.seq, command.cmd and command.arg */
+    }
+    break;
+  default: /* another message, or CYCLEIQ_MSG_UNKNOWN */
+    break;
+  }
 }
 ```
+
+A builder returns `false` if a value is out of range. A reader returns `false`
+unless the ID, the length and every value are valid.
 
 ## Tests
 

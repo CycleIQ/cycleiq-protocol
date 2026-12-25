@@ -25,16 +25,17 @@ submodule, in its own issue and PR.
 ## Layout
 
 ```
-include/cycleiq_protocol.h   public API: node IDs, packet types, lengths, builders, readers
-src/cycleiq_protocol.c       the implementation
+include/cycleiq_protocol.h   public v1 API: IDs, enums, frame structs, builders, readers
+src/cycleiq_frames.c         builders and readers, over gen/
 tests/test_protocol.c        host tests (assert-based, no framework)
 tests/Makefile               builds and runs the host tests
 tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
+tests/test_header.py         Python tests: the C header's enums and message numbers against the DBC
 tests/test_vectors.py        Python tests: the vectors against the DBC, what the vectors cover
 tests/test_display.py        Python tests: the display's behaviour (display.py) against docs/spec.md
 tests/test_bench.py          Python tests: the bench tool against a fake ESC on a virtual bus
 dbc/cycleiq.dbc              v1 frame layout: the source of truth
-gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC; never edit by hand
+gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC, used only by src/; never edit by hand
 vectors/vectors.json         v1 conformance vectors: bytes and their decoded values, written by hand
 tools/regen.py               checks the vectors, regenerates gen/ and docs/protocol.md; --check fails if out of date
 tools/bench.py               stands in for the display on the bench, over a USB-CAN adapter
@@ -53,9 +54,9 @@ docs/architecture.md         protocol v1 design: library, DBC, codegen, vectors,
 
 ## Build and test
 
-There is nothing to build on its own; the tests compile the library and
-`gen/`. The v1 codec in `gen/` isn't part of either consumer's build yet
-(CycleIQ/cycleiq-protocol#19).
+There is nothing to build on its own; the tests compile the library: `src/*.c`
+and `gen/*.c`, as `CMakeLists.txt` and `cycleiq_protocol.mk` do. `gen/` is not
+on the include path, so `src/` includes its header by relative path.
 
 ```sh
 make -C tests run
@@ -95,9 +96,9 @@ source changes. The format check needs the `.clang-format` added by #1
 - Units go in names: `speed_ckph` (centi-km/h), `voltage_cv` (centivolts),
   `power_w`, `motor_c`.
 - Builders return `false` on invalid input and never write a frame with an
-  out-of-range value. Readers return `false` unless the destination node,
-  packet type, exact length and every value range are correct. Consumers rely
-  on this to fail safe on bad data.
+  out-of-range value. Readers return `false` unless the exact ID, the length
+  (8) and every value range are correct. Consumers rely on this to fail safe on
+  bad data.
 - No heap, no globals with state, no I/O.
 
 ## Rules
@@ -108,8 +109,8 @@ source changes. The format check needs the `.clang-format` added by #1
   byte order. Incompatible changes also get the `protocol-breaking` label.
 - **Every frame change updates, in the same PR:**
   - `tests/test_protocol.c`: a round trip, and rejection of out-of-range
-    values and malformed frames (wrong node, wrong length)
-  - the frame table in `README.md`
+    values and malformed frames (wrong ID, wrong length)
+  - `vectors/vectors.json`, and the generated files (`tools/regen.py`)
   - `CHANGELOG.md` under `## [Unreleased]` (Keep a Changelog)
 - **Tag before consumers bump.** Consumers only pin tagged versions
   (`vMAJOR.MINOR.PATCH`). Creating a tag or release needs Dawid's approval:
@@ -126,21 +127,26 @@ source changes. The format check needs the `.clang-format` added by #1
 - Don't add CI workflows or labels by hand here; CI is owned by #1 and labels
   by `labels.yml` in `CycleIQ/.github`.
 
-## Adding a frame (current hand-written library)
+## Adding a frame
 
 Only after the `protocol-change` issue is approved:
 
-1. `include/cycleiq_protocol.h`: add the packet type to `cycleiq_command_t`
-   (display → ESC, sent to `CYCLEIQ_ESC_CAN_ID`) or `cycleiq_telemetry_t`
-   (ESC → display, sent to `CYCLEIQ_DISPLAY_CAN_ID`), a `*_LEN` define, and
-   builder and reader prototypes.
-2. `src/cycleiq_protocol.c`: the builder calls `cycleiq_frame_init()` and
-   `cycleiq_set_len()` then writes the payload; the reader checks pointers,
-   then `cycleiq_is_command()` or `cycleiq_is_telemetry()`, then value ranges.
-   Multi-byte values use `cycleiq_write_u16()` / `cycleiq_read_u16()`
-   (big-endian).
-3. Tests, README frame table and changelog, as above.
-4. `make -C tests clean run`, plus the CI commands above.
+1. `dbc/cycleiq.dbc`: the message, its signals with their ranges, and any
+   enums. Add its vectors to `vectors/vectors.json`, then run
+   `tools/regen.py`. A new enum also goes in
+   `python/cycleiq_protocol/__init__.py`.
+2. `include/cycleiq_protocol.h`: the `CYCLEIQ_MSG_*` number, the
+   `CYCLEIQ_ID_*`, the enum constants (open: `#define`; closed: a C enum), a
+   struct with the DBC's signal names, and the builder and reader prototypes.
+   The v1 messages without a struct yet already have their IDs and enums.
+3. `src/cycleiq_frames.c`: a new ID goes in `cycleiq_msg_of()`. The builder
+   checks pointers and ranges before it touches the frame, then calls
+   `cycleiq_frame_start()` and the generated pack function. The reader checks
+   pointers, then `cycleiq_frame_is()`, unpacks, and checks ranges before it
+   writes the struct. Check every signal whose range is narrower than its type
+   with the generated `*_is_in_range()`: the generated pack and unpack don't.
+4. Tests and changelog, as above.
+5. `make -C tests clean run`, plus the CI commands above.
 
 ## Protocol v1
 
@@ -158,8 +164,8 @@ signals ([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-d
   issues labelled `ready`.
 - `dbc/cycleiq.dbc` wins over `docs/spec.md` for layout. A v1 issue
   that needs a wire change the spec doesn't describe stops and asks.
-- Until v1.0.0 is tagged, both consumers stay on v0.1.0; the section above
-  describes that library.
+- Until v1.0.0 is tagged, both consumers stay on the `v0.1.0` tag; its library
+  is no longer on `main`.
 
 ## Done means
 

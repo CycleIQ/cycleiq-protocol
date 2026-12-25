@@ -1,4 +1,4 @@
 CYCLEIQ_PROTOCOL_DIR ?= external/cycleiq-protocol
 
-APPSRC += $(CYCLEIQ_PROTOCOL_DIR)/src/cycleiq_protocol.c
+APPSRC += $(sort $(wildcard $(CYCLEIQ_PROTOCOL_DIR)/src/*.c $(CYCLEIQ_PROTOCOL_DIR)/gen/*.c))
 APPINC += $(CYCLEIQ_PROTOCOL_DIR)/include

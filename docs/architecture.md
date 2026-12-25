@@ -7,9 +7,10 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 ([ADR 0012](https://github.com/CycleIQ/.github/blob/main/docs/adr/0012-protocol-v1-design.md),
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
-**Status: design.** The repo has v1's DBC, `gen/`, `docs/protocol.md`, Python
-codec and `vectors/vectors.json`, but still the v0.1.0 library. The issues that
-build v1 are grouped under the protocol v1 epics in this repo.
+**Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
+Python codec and `vectors/vectors.json`, and the frame API for the messages the
+display sends. The issues that build the rest are grouped under the protocol v1
+epics in this repo.
 
 ## Principles
 
@@ -57,8 +58,8 @@ docs/compatibility.md            protocol ↔ ESC ↔ display versions
 CMakeLists.txt, cycleiq_protocol.mk   consumer builds: src/ and gen/
 ```
 
-Which issue adds which file is in the v1 epics; until a file exists, the
-v0.1.0 layout in [`AGENTS.md`](../AGENTS.md) holds.
+Which issue adds which file is in the v1 epics; the files that exist so far
+are in [`AGENTS.md`](../AGENTS.md).
 
 ## The DBC and generated code
 
@@ -230,8 +231,7 @@ generator. It loads `dbc/cycleiq.dbc` with cantools at run time, takes the
 enums and NA values from it, and encodes and decodes by message name. Its
 users are `tools/regen.py` (vector checks, the docs table), the Python tests,
 and capture or bench tools. The Python tests check each enum against the spec's
-values and, once CycleIQ/cycleiq-protocol#19 adds the v1 C header, against that
-header too.
+values and against the C header's constants (`tests/test_header.py`).
 
 `python/cycleiq_protocol/display.py` is the display's side of `spec.md` in
 Python: heartbeat, sync, commands, walk, config, OFF and staleness, with time
