@@ -223,7 +223,8 @@ generator. It loads `dbc/cycleiq.dbc` with cantools at run time, takes the
 enums and NA values from it, and encodes and decodes by message name. Its
 users are `tools/regen.py` (vector checks, the docs table), the Python tests,
 and capture or bench tools. The Python tests check each enum against the spec's
-values and the C header.
+values and, once CycleIQ/cycleiq-protocol#19 adds the v1 C header, against that
+header too.
 
 ## Generated docs
 
