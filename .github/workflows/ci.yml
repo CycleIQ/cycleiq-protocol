@@ -1,7 +1,7 @@
 name: CI
 
-# Host tests (gcc and clang, plain and with sanitizers) and the formatting
-# check for the protocol library.
+# Host tests (gcc and clang, plain and with sanitizers), the DBC's generated
+# files and Python tests, and the formatting check for the protocol library.
 # See CycleIQ/cycleiq-protocol#1.
 
 on:
@@ -39,6 +39,22 @@ jobs:
             -fno-omit-frame-pointer -fsanitize=address,undefined \
             -fno-sanitize-recover=all"
 
+  dbc:
+    name: DBC (generated files, Python tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install cantools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install -r tools/requirements.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Generated files are current
+        run: python3 tools/regen.py --check
+      - name: Python tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+
   format:
     name: Format (clang-format)
     runs-on: ubuntu-24.04
@@ -52,4 +68,5 @@ jobs:
       - name: Check formatting
         run: |
           clang-format --version
-          git ls-files '*.c' '*.h' | xargs clang-format --dry-run --Werror
+          git ls-files '*.c' '*.h' | grep -v '^gen/' |
+            xargs clang-format --dry-run --Werror

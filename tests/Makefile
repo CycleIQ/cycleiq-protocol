@@ -8,9 +8,9 @@ TEST_BIN := test_protocol
 all: $(TEST_BIN)
 
 $(TEST_BIN): test_protocol.c ../src/cycleiq_protocol.c \
-		../include/cycleiq_protocol.h
-	$(CC) $(CFLAGS) -I../include test_protocol.c \
-		../src/cycleiq_protocol.c -o $(TEST_BIN)
+		../include/cycleiq_protocol.h ../gen/cycleiq_dbc.c ../gen/cycleiq_dbc.h
+	$(CC) $(CFLAGS) -I../include -I../gen test_protocol.c \
+		../src/cycleiq_protocol.c ../gen/cycleiq_dbc.c -o $(TEST_BIN)
 
 run: $(TEST_BIN)
 	./$(TEST_BIN)

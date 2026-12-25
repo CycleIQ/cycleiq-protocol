@@ -1,0 +1,2 @@
+# Pinned exactly: the generated C differs between cantools versions.
+cantools==45.3.1

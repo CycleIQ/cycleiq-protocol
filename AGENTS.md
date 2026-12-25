@@ -29,6 +29,12 @@ include/cycleiq_protocol.h   public API: node IDs, packet types, lengths, builde
 src/cycleiq_protocol.c       the implementation
 tests/test_protocol.c        host tests (assert-based, no framework)
 tests/Makefile               builds and runs the host tests
+tests/test_dbc.py            Python tests: the DBC against the spec, the Python codec
+dbc/cycleiq.dbc              v1 frame layout: the source of truth
+gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC; never edit by hand
+tools/regen.py               regenerates gen/; --check fails if it is out of date
+tools/requirements.txt       pins cantools, which regen.py and the Python codec need
+python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC
 CMakeLists.txt               ESP-IDF component registration (used by peak)
 cycleiq_protocol.mk          Make include (used by bldc)
 README.md                    purpose, frame table, how to consume, how to test
@@ -40,14 +46,27 @@ docs/architecture.md         protocol v1 design: library, DBC, codegen, vectors,
 
 ## Build and test
 
-There is nothing to build on its own; the tests compile the library.
+There is nothing to build on its own; the tests compile the library and
+`gen/`. The v1 codec in `gen/` isn't part of either consumer's build yet
+(CycleIQ/cycleiq-protocol#19).
 
 ```sh
 make -C tests run
 ```
 
-CI (CycleIQ/cycleiq-protocol#1) runs the same tests with gcc and clang, with
-sanitizers, and checks formatting. To match it locally:
+The DBC's tools need Python 3.10+ and the pinned cantools:
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r tools/requirements.txt
+python3 tools/regen.py            # after every edit of dbc/cycleiq.dbc
+python3 tools/regen.py --check
+python3 -m unittest discover -s tests -p 'test_*.py'
+```
+
+CI (CycleIQ/cycleiq-protocol#1) runs the same C tests with gcc and clang, with
+sanitizers, and checks formatting (not of `gen/`); a separate job runs the
+Python commands above. To match the C jobs locally:
 
 ```sh
 make -C tests clean run CC=gcc
@@ -130,7 +149,7 @@ signals ([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-d
 - The work is the protocol change #11 and its epics, #12
   (contract and tooling) and #13 (C library). Pick up only their
   issues labelled `ready`.
-- The DBC, once it exists, wins over `docs/spec.md` for layout. A v1 issue
+- `dbc/cycleiq.dbc` wins over `docs/spec.md` for layout. A v1 issue
   that needs a wire change the spec doesn't describe stops and asks.
 - Until v1.0.0 is tagged, both consumers stay on v0.1.0; the section above
   describes that library.

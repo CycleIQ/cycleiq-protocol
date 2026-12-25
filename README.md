@@ -50,7 +50,8 @@ This table is hand-written from `include/cycleiq_protocol.h` and must be
 updated with every frame change. Protocol v1 will generate it from a DBC file
 ([ADR-0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
-**Protocol v1** (not implemented yet) replaces these frames. Its design is in
+**Protocol v1** (not released yet) replaces these frames. Their layout is
+[`dbc/cycleiq.dbc`](dbc/cycleiq.dbc); the design is in
 [`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
 [`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
 conformance vectors).
@@ -121,4 +122,5 @@ Host tests need only a C compiler and `make`:
 make -C tests run
 ```
 
-`AGENTS.md` lists the extra compiler and sanitizer runs that CI does.
+`AGENTS.md` lists the extra compiler and sanitizer runs that CI does, and the
+Python commands that check protocol v1's DBC and generated code.
