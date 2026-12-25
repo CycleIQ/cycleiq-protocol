@@ -126,3 +126,8 @@ make -C tests run
 `AGENTS.md` lists the extra compiler and sanitizer runs that CI does, and the
 Python commands that check protocol v1's DBC, generated code and conformance
 vectors.
+
+## Bench tool
+
+`tools/bench.py` stands in for a protocol v1 display on a laptop with a USB-CAN
+adapter. [`tools/README.md`](tools/README.md) says how to run it.

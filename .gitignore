@@ -4,3 +4,4 @@ build/
 tests/test_protocol
 __pycache__/
 .venv/
+bench-*.log

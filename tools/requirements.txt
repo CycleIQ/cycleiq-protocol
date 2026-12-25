@@ -1,2 +1,4 @@
 # Pinned exactly: the generated C differs between cantools versions.
 cantools==45.3.1
+# For bench.py. The extra is pyserial, which the slcan interface needs.
+python-can[serial]==4.7.0
