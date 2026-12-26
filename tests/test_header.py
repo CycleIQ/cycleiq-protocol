@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
 import cycleiq_protocol as protocol  # noqa: E402
+from cycleiq_protocol import display  # noqa: E402
 
 HEADER = ROOT / "include" / "cycleiq_protocol.h"
 
@@ -32,7 +33,7 @@ PAGE_PREFIXES = {
 }
 
 # CYCLEIQ_<prefix>* constants that aren't from the DBC's enums or pages.
-OTHER_PREFIXES = ("NODE_", "PRIO_", "MSG_", "CAN_")
+OTHER_PREFIXES = ("PROTOCOL_", "NODE_", "PRIO_", "MSG_", "CAN_")
 
 
 def constant_prefix(enum_class):
@@ -109,6 +110,12 @@ class HeaderTest(unittest.TestCase):
             for message in protocol.DATABASE.messages
         }
         self.assertEqual(self.constants["MSG_"], {"UNKNOWN": 0} | expected)
+
+    def test_protocol_version_matches_the_python_display(self):
+        self.assertEqual(
+            self.constants["PROTOCOL_"],
+            {"MAJOR": display.PROTOCOL_MAJOR, "MINOR": display.PROTOCOL_MINOR},
+        )
 
 
 if __name__ == "__main__":

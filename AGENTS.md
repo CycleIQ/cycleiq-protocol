@@ -26,8 +26,11 @@ submodule, in its own issue and PR.
 
 ```
 include/cycleiq_protocol.h   public v1 API: IDs, enums, frame structs, builders, readers
+include/cycleiq_link.h       public v1 behaviour helpers: freshness and liveness
 src/cycleiq_frames.c         builders and readers, over gen/
-tests/test_protocol.c        host tests (assert-based, no framework)
+src/cycleiq_fresh.c          freshness (display) and liveness (ESC)
+tests/test_protocol.c        host tests of the frames (assert-based, no framework)
+tests/test_link.c            host tests of the behaviour helpers, on scripted timelines
 tests/Makefile               builds and runs the host tests
 tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
 tests/test_header.py         Python tests: the C header's enums and message numbers against the DBC
@@ -87,7 +90,7 @@ clang-format --dry-run --Werror include/*.h src/*.c tests/*.c
 Use `clean` when switching compiler or flags: the Makefile only rebuilds when a
 source changes. The format check needs the `.clang-format` added by #1
 (clang-format 21.1.8 is what the cloud environment installs). Run
-`make -C tests clean` before committing so the test binary isn't left behind.
+`make -C tests clean` before committing so the test binaries aren't left behind.
 
 ## Code style
 

@@ -8,9 +8,9 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
 **Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
-Python codec and `vectors/vectors.json`, and the frame API for every v1
-message. The issues that build the rest are grouped under the protocol v1 epics
-in this repo.
+Python codec and `vectors/vectors.json`, the frame API for every v1 message, and
+the freshness and liveness helpers. The issues that build the rest are grouped
+under the protocol v1 epics in this repo.
 
 ## Principles
 
@@ -132,10 +132,15 @@ display firmwares don't each reimplement it. Each is a struct the caller owns
 plus functions that take `now_ms`; none sends anything. The caller hands
 frames in and gets frames to send out.
 
+`cycleiq_fresh_t` and `cycleiq_alive_t` take every received frame and run the
+readers themselves, so a frame that a reader rejects never counts as a sign of
+life. Stale times come from the DBC's periods. Expiry is recorded, not only
+computed, so nothing looks fresh again when `now_ms` wraps around.
+
 | Helper | Side | Does |
 | --- | --- | --- |
-| `cycleiq_fresh_t` | display | per-message last-receive time; `cycleiq_fresh_ok(msg, now_ms)` against the spec's stale times (counters per page); `cycleiq_esc_lost(now_ms)` after 1 s of silence; boot-id change detection |
-| `cycleiq_alive_t` | ESC | heartbeat liveness: alive only on a matching major and a changed `seq`; `cycleiq_alive_stale(now_ms)` after 300 ms; the boot-id mismatch timer that triggers re-sending info. The same counter check, with 300 ms, for walk. |
+| `cycleiq_fresh_t` | display | per-message last-receive time; `cycleiq_fresh_ok()` against the spec's stale times, `cycleiq_fresh_page_ok()` for one page of counters or info; `cycleiq_esc_lost()` after 1 s of silence; boot-id change detection |
+| `cycleiq_alive_t` | ESC | heartbeat liveness: alive only on a matching major and a changed `seq`; `cycleiq_alive_stale()` after 300 ms; `cycleiq_alive_take_info_due()`, the boot-id mismatch timer that triggers re-sending info. The same counter check, with 300 ms, for walk (`cycleiq_alive_walk_requested()`). |
 | `cycleiq_cmd_tx_t` | display | command numbering, a queue of 4, one in flight, resend every 100 ms up to 5 times, completion on the echo in state, the result or a timeout reported to the caller |
 | `cycleiq_cmd_rx_t` | ESC | duplicate detection on `seq`; the caller applies new commands and reports the result, which the helper keeps for the next state frame |
 | `cycleiq_cfg_client_t` | display | one transaction in flight, `txn` numbering, 200 ms retry up to 3 times, assembling the three `DESCRIBE` responses, unsolicited `STORE_FAILED` |

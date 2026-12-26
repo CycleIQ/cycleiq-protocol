@@ -12,6 +12,11 @@
 extern "C" {
 #endif
 
+/* The protocol version this library speaks, as sent in heartbeat and info.
+ * Devices with different majors don't work together. */
+#define CYCLEIQ_PROTOCOL_MAJOR 1u
+#define CYCLEIQ_PROTOCOL_MINOR 0u
+
 /* CAN IDs (29-bit extended). 0xC1 in bits 16..23 marks a CycleIQ frame. */
 
 #define CYCLEIQ_ID(prio, node, msg)                                            \

@@ -21,7 +21,13 @@ conformance vectors).
 The C library has the v1 IDs and enums, and a builder and a reader for every v1
 frame: the ones the display sends (heartbeat, OFF, command, walk and config
 request) and the ESC's (state, live, rider, battery, thermals, counters, info,
-config response and tuning log). The behaviour helpers are still to come.
+config response and tuning log).
+
+[`cycleiq_link.h`](include/cycleiq_link.h) has the timing both sides must agree
+on. `cycleiq_fresh_t` tells the display which telemetry is stale and when the
+ESC is lost or restarted; `cycleiq_alive_t` tells the ESC whether the display is
+alive, whether it asks for walk and when to send info again. The helpers for
+commands and config transactions are still to come.
 
 ## Frames in v0.1.0
 
