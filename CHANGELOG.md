@@ -14,8 +14,12 @@ Which ESC and display versions speak which protocol version is in
 
 ## [Unreleased]
 
-Protocol v1: an incompatible wire format. A v1 device and a v0.1.0 device don't
-understand each other.
+## [1.0.0] - 2026-12-26
+
+**Breaking:** protocol v1 replaces the whole wire format. A v1 device and a
+v0.1.0 device don't understand each other. Every frame is in
+[`docs/protocol.md`](docs/protocol.md), and how each side behaves in
+[`docs/spec.md`](docs/spec.md).
 
 ### Added
 
@@ -57,6 +61,8 @@ understand each other.
   - `0x06C16B40` tuning log (opt-in): sample number with cadence, torque and
     speed (each or NA) and flags; `f`, phase and battery current targets; phase
     current command, limiter scale, bound and assist-limited reason
+- `dbc/cycleiq.dbc`: the layout of every frame, for CAN tools as well. The C
+  codec and `docs/protocol.md` are generated from it.
 - Constants for every v1 enum and bit field, and for the protocol version.
 - `cycleiq_link.h`, with the timing of `docs/spec.md`: `cycleiq_fresh_t` for the
   display (stale telemetry, lost ESC, new boot id) and `cycleiq_alive_t` for the
@@ -116,5 +122,6 @@ and docs.
 - Host tests (`make -C tests run`), CI with gcc and clang, sanitizers and a
   `clang-format` check.
 
-[Unreleased]: https://github.com/CycleIQ/cycleiq-protocol/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/CycleIQ/cycleiq-protocol/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/CycleIQ/cycleiq-protocol/releases/tag/v1.0.0
 [0.1.0]: https://github.com/CycleIQ/cycleiq-protocol/releases/tag/v0.1.0

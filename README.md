@@ -10,69 +10,56 @@ Agents: read [`AGENTS.md`](AGENTS.md) before changing anything.
 
 ## Protocol v1
 
-`main` holds protocol v1, which is **not released yet**. Its frame table is
-[`docs/protocol.md`](docs/protocol.md), generated from
-[`dbc/cycleiq.dbc`](dbc/cycleiq.dbc)
-([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md));
-the design is in [`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
-[`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
-conformance vectors).
+This is protocol v1. It is defined by:
 
-The C library has the v1 IDs and enums, and a builder and a reader for every v1
-frame: the ones the display sends (heartbeat, OFF, command, walk and config
-request) and the ESC's (state, live, rider, battery, thermals, counters, info,
-config response and tuning log).
+- [`docs/protocol.md`](docs/protocol.md): the frame table, with every message's
+  ID, period, signals and ranges. It is generated from
+  [`dbc/cycleiq.dbc`](dbc/cycleiq.dbc), the source of truth for the layout.
+- [`docs/spec.md`](docs/spec.md): how the ESC and the display behave: startup,
+  heartbeat, commands, walk, stale data, config.
+- [`docs/architecture.md`](docs/architecture.md): how this library is built.
 
-[`cycleiq_link.h`](include/cycleiq_link.h) has the behaviour both sides must
-agree on. `cycleiq_fresh_t` tells the display which telemetry is stale and when the
-ESC is lost or restarted; `cycleiq_alive_t` tells the ESC whether the display is
-alive, whether it asks for walk and when to send info again. `cycleiq_cmd_tx_t`
-numbers, queues and resends the display's ride commands; `cycleiq_cmd_rx_t`
-makes sure that the ESC applies each one once. `cycleiq_cfg_client_t` runs the
-display's config transactions, from the request to the full answer or a timeout;
-`cycleiq_cfg_server_t` makes sure that the ESC handles each request once, and
-repeats its answer for a resend.
+Which ESC and display versions speak which protocol version is in
+[`docs/compatibility.md`](docs/compatibility.md), and what changed between
+versions in [`CHANGELOG.md`](CHANGELOG.md).
 
-## Frames in v0.1.0
+The version before it, v0.1.0, is incompatible with v1. Its frames and API are
+in the README of
+[its tag](https://github.com/CycleIQ/cycleiq-protocol/tree/v0.1.0).
 
-Both consumers still run
-[`v0.1.0`](https://github.com/CycleIQ/cycleiq-protocol/tree/v0.1.0). Its frames
-are below; the library on `main` no longer builds or reads them.
+### CAN IDs
 
-Classic CAN with 29-bit extended IDs. The **destination** node is in ID bits
-8..15 and the packet type in bits 0..7: `id = (destination << 8) | type`.
+Every frame is classic CAN with a 29-bit extended ID and 8 data bytes,
+little-endian. The ID says who **sends** the frame:
 
-| Node | ID |
+```
+id = (priority << 24) | (0xC1 << 16) | (source node << 8) | message
+```
+
+| Node | Source |
 | --- | --- |
 | Display | `0x6A` |
 | ESC | `0x6B` |
 
-Multi-byte values are **big-endian**. Readers reject a frame unless its
-destination node, type, exact length and every value range match.
+For example, the ESC's live telemetry (message `0x11`, priority 2) is
+`0x02C16B11`. A lower priority number wins arbitration.
 
-### Commands (display → ESC)
+### The library
 
-| Type | CAN ID | Name | Len | Payload |
-| --- | --- | --- | --- | --- |
-| `0x01` | `0x6B01` | Gear up | 0 | none |
-| `0x02` | `0x6B02` | Gear down | 0 | none |
-| `0x03` | `0x6B03` | Set support mode | 1 | `[0]` mode: `0` PAS, `1` torque |
-| `0x04` | `0x6B04` | Set ride mode | 1 | `[0]` mode: `0` normal, `1` mountain |
-| `0x05` | `0x6B05` | Set walk | 1 | `[0]` `0` off, `1` on |
-| `0x06` | `0x6B06` | Sync request | 0 | none; the ESC publishes every telemetry frame at once |
-| `0x07` | `0x6B07` | Set controller enabled | 1 | `[0]` `0` disabled, `1` enabled |
+- [`cycleiq_protocol.h`](include/cycleiq_protocol.h) has the IDs and enums, and
+  a struct, a builder and a reader for every message.
+- [`cycleiq_link.h`](include/cycleiq_link.h) has the behaviour both sides must
+  agree on. Its helpers send nothing and have no clock: you hand in the frames
+  you receive and the time.
 
-### Telemetry (ESC → display)
-
-| Type | CAN ID | Name | Len | Payload |
-| --- | --- | --- | --- | --- |
-| `0x10` | `0x6A10` | State | 5 | `[0]` gear (u8), `[1]` support mode, `[2]` ride mode, `[3]` walk active (0/1), `[4]` controller enabled (0/1) |
-| `0x11` | `0x6A11` | Live | 4 | `[0..1]` speed, u16, centi-km/h; `[2..3]` power, i16, W (signed) |
-| `0x12` | `0x6A12` | Thermals | 2 | `[0]` motor °C, i8; `[1]` controller °C, i8 |
-| `0x13` | `0x6A13` | Battery | 3 | `[0]` charge %, u8, 0..100; `[1..2]` voltage, u16, centivolts |
-
-The state frame is authoritative for the applied gear, modes and walk state;
-the display shows what the ESC reports, not what it asked for.
+| Helper | Side | Does |
+| --- | --- | --- |
+| `cycleiq_fresh_t` | display | tells which telemetry is stale, and when the ESC is lost or restarted |
+| `cycleiq_cmd_tx_t` | display | numbers, queues and resends ride commands |
+| `cycleiq_cfg_client_t` | display | runs config transactions, from the request to the full answer or a timeout |
+| `cycleiq_alive_t` | ESC | tells whether the display is alive, whether it asks for walk, and when to send info again |
+| `cycleiq_cmd_rx_t` | ESC | makes sure that each ride command is applied once |
+| `cycleiq_cfg_server_t` | ESC | makes sure that each config request is handled once, and repeats its answer for a resend |
 
 ## Using it
 
@@ -87,7 +74,7 @@ Put the submodule in your project's `components/` folder, named
 ```sh
 git submodule add https://github.com/CycleIQ/cycleiq-protocol.git \
   components/cycleiq_protocol
-git -C components/cycleiq_protocol checkout v0.1.0
+git -C components/cycleiq_protocol checkout v1.0.0
 ```
 
 Then depend on it from the component that uses it:
@@ -114,8 +101,6 @@ include $(CYCLEIQ_PROTOCOL_DIR)/cycleiq_protocol.mk
 `bldc` includes it from `applications/cycleIQ/cycleIQ.mk`.
 
 ### Example
-
-This is the v1 API on `main`; v0.1.0's is in its tag's README.
 
 ```c
 #include "cycleiq_protocol.h"
@@ -180,10 +165,10 @@ make -C tests run
 ```
 
 `AGENTS.md` lists the extra compiler and sanitizer runs that CI does, and the
-Python commands that check protocol v1's DBC, generated code and conformance
+Python commands that check the DBC, the generated files and the conformance
 vectors.
 
 ## Bench tool
 
-`tools/bench.py` stands in for a protocol v1 display on a laptop with a USB-CAN
+`tools/bench.py` stands in for the display on a laptop with a USB-CAN
 adapter. [`tools/README.md`](tools/README.md) says how to run it.

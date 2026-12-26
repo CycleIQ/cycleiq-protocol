@@ -7,10 +7,8 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 ([ADR 0012](https://github.com/CycleIQ/.github/blob/main/docs/adr/0012-protocol-v1-design.md),
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
-**Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
-Python codec and conformance vectors, the frame API for every v1 message, and
-the behaviour helpers. The issues that build the rest are grouped
-under the protocol v1 epics in this repo.
+**Status: built.** Everything here is in the repo, except what the consumers do
+([Consumers](#consumers)).
 
 ## Principles
 
@@ -25,8 +23,8 @@ under the protocol v1 epics in this repo.
   the message's, the DLC is 8, every closed-enum value is known, and every
   value is in range or the field's NA value. Builders return `false` on
   out-of-range input and never write such a frame.
-- **Pure C11, as today.** No heap, no I/O, no globals with state, no blocking,
-  no floats. Time is an argument (`now_ms`). Every function takes its state by
+- **Pure C11.** No heap, no I/O, no globals with state, no blocking, no
+  floats. Time is an argument (`now_ms`). Every function takes its state by
   pointer, so tests and consumers can run several instances.
 - **Integer units in names**, as on the wire: `speed_ckph`, `current_da`,
   `voltage_cv`, `torque_dnm`, `energy_mwh`. Consumers convert at their own
@@ -47,21 +45,21 @@ src/cycleiq_time.h               internal: elapsed time on a now_ms that wraps
 src/cycleiq_cfg.c                config transactions
 vectors/vectors.json             conformance vectors: the source
 vectors/cycleiq_vectors.{h,c}    generated C tables and runner, committed
-python/cycleiq_protocol/         Python codec: the DBC through cantools, enums, NA
+python/cycleiq_protocol/         Python codec: the DBC through cantools, enums, NA;
+                                 the vector check and the display's side of the spec
 tools/regen.py                   regenerates gen/, vectors/*.c|h and docs/protocol.md; --check
 tools/vectors_c.py               renders vectors/*.c|h, for regen.py
 tools/bench.py                   stands in for the display on the bench (tools/README.md)
 tools/requirements.txt           cantools==45.3.1 (pinned: its output differs between versions), python-can
-tests/                           C host tests (as today) and Python tests
-docs/spec.md                     behaviour spec (this design)
+tests/                           C host tests and Python tests
+docs/spec.md                     behaviour spec
 docs/architecture.md             this file
 docs/protocol.md                 frame table generated from the DBC
 docs/compatibility.md            protocol ↔ ESC ↔ display versions
 CMakeLists.txt, cycleiq_protocol.mk   consumer builds: src/ and gen/
 ```
 
-Which issue adds which file is in the v1 epics; the files that exist so far
-are in [`AGENTS.md`](../AGENTS.md).
+[`AGENTS.md`](../AGENTS.md) lists every file.
 
 ## The DBC and generated code
 
@@ -77,8 +75,7 @@ are in [`AGENTS.md`](../AGENTS.md).
   into `gen/`, and drops the generation time and the
   `*_is_in_phys_range(double)` helpers, which cantools emits despite that
   flag. The result is integer-only, allocates nothing, and compiles
-  with `-std=c11 -Wall -Wextra -Werror -pedantic` (checked on a draft of the
-  v1 frames with cantools 45.3.1).
+  with `-std=c11 -Wall -Wextra -Werror -pedantic`.
 - Generated files are committed so consumers build without Python. CI runs
   `tools/regen.py --check`, which fails if any generated file differs.
 - `gen/` is compiled into the library but its header is not on the
@@ -123,9 +120,9 @@ Around it:
 - `cycleiq_frame_from_can()` keeps v0.1.0's role: it copies a driver's
   `(id, data, len)` into a frame, rejecting `len > 8`.
 
-The v0.1.0 builders, readers, node constants and `(destination << 8) | type`
-ID macros are removed in the same change that adds the v1 API (`feat!`).
-Consumers move from one to the other when they bump the submodule.
+v1.0.0 has none of v0.1.0's builders, readers, node constants and
+`(destination << 8) | type` ID macros. Consumers move from one API to the other
+when they bump the submodule.
 
 ## Behaviour helpers (`cycleiq_link.h`)
 
@@ -271,14 +268,12 @@ names. `--check` covers it. The spec and the README link to it.
 
 ## CI
 
-On top of today's jobs (gcc and clang host tests, sanitizers, clang-format
-21.1.8, PR title):
-
 | Job | Runs |
 | --- | --- |
-| Generated files current | `pip install -r tools/requirements.txt` then `python3 tools/regen.py --check` |
-| Python tests | `python3 -m unittest discover -s tests -p 'test_*.py'` |
-| C host tests | as today; now also the conformance runner |
+| Test (gcc), Test (clang) | the C host tests, the conformance runner included; then again with ASan and UBSan |
+| DBC | `python3 tools/regen.py --check`, then `python3 -m unittest discover -s tests -p 'test_*.py'`, with `tools/requirements.txt` installed |
+| Format | clang-format 21.1.8 |
+| PR title | a check that the title is a conventional commit |
 
 Generated files (`gen/`, `vectors/cycleiq_vectors.{h,c}`) are excluded from
 the clang-format check.

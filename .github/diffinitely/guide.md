@@ -8,8 +8,6 @@ where to look; verify every claim against the checkout before you raise it.
 - Read `AGENTS.md`, and the parts of `docs/spec.md` and `docs/architecture.md`
   the PR touches. `dbc/cycleiq.dbc` is the truth for layout, `docs/spec.md` for
   behaviour. When the code and a doc disagree, say which one is wrong.
-- `docs/architecture.md` also describes files that later issues add. A planned
-  file that doesn't exist yet is not a finding.
 - This library runs in the ESC and in the display. Ask what each side does with
   the change, including an older build on the other end of the bus.
 - `gen/` is left out of the diff because CI regenerates and compares it. When
