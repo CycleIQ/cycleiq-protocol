@@ -969,6 +969,313 @@ static void test_info_edges(void) {
   assert(read.boot_id == 1u);
 }
 
+static void put_i32(uint8_t *data, int32_t value) {
+  const uint32_t bits = (uint32_t)value;
+  put_u16(&data[0], bits & 0xFFFFu);
+  put_u16(&data[2], bits >> 16);
+}
+
+static const int32_t i32_edges[] = {INT32_MIN, -1, 0, 1, INT32_MAX};
+#define I32_EDGE_COUNT (sizeof(i32_edges) / sizeof(i32_edges[0]))
+
+static bool reads_config_request(const cycleiq_frame_t *frame) {
+  cycleiq_config_request_t request;
+  return cycleiq_read_config_request(frame, &request);
+}
+
+static const cycleiq_config_request_t typical_config_request = {
+    .txn = 5u, .param_id = 0x1234u, .value = -305419896};
+
+static cycleiq_frame_t config_request_frame(cycleiq_config_request_op_t op) {
+  cycleiq_config_request_t request = typical_config_request;
+  cycleiq_frame_t frame = dirty_frame();
+  request.op = op;
+  assert(cycleiq_build_config_request(&frame, &request));
+  return frame;
+}
+
+static void test_config_request(void) {
+  /* Only WRITE sends the value. */
+  static const uint8_t ops[3][8] = {
+      {0x50, 0x34, 0x12},
+      {0x51, 0x34, 0x12, 0x88, 0xA9, 0xCB, 0xED},
+      {0x52, 0x34, 0x12},
+  };
+  cycleiq_frame_t frame;
+
+  for (unsigned op = 0u; op < 3u; op++) {
+    const bool is_write = op == CYCLEIQ_CONFIG_REQUEST_OP_WRITE;
+    cycleiq_config_request_t read = {.value = 77};
+    frame = config_request_frame((cycleiq_config_request_op_t)op);
+    assert_frame(&frame, 0x04C16A30u, ops[op]);
+    assert_reads_only(reads_config_request, &frame);
+
+    memset(&frame.data[is_write ? 7 : 3], 0xFF, is_write ? 1u : 5u);
+    assert(cycleiq_read_config_request(&frame, &read)); /* reserved bits */
+    assert((unsigned)read.op == op);
+    assert(read.txn == 5u && read.param_id == 0x1234u);
+    assert(read.value == (is_write ? -305419896 : 77));
+  }
+
+  for (size_t i = 0u; i < I32_EDGE_COUNT; i++) {
+    const cycleiq_config_request_t request = {
+        .op = CYCLEIQ_CONFIG_REQUEST_OP_WRITE,
+        .txn = 15u,
+        .param_id = 65535u,
+        .value = i32_edges[i]};
+    uint8_t data[8] = {0xF1, 0xFF, 0xFF};
+    cycleiq_config_request_t read;
+    put_i32(&data[3], i32_edges[i]);
+    frame = dirty_frame();
+    assert(cycleiq_build_config_request(&frame, &request));
+    assert_frame(&frame, 0x04C16A30u, data);
+    assert(cycleiq_read_config_request(&frame, &read));
+    assert(read.txn == 15u && read.param_id == 65535u);
+    assert(read.value == i32_edges[i]);
+  }
+
+  assert(!cycleiq_build_config_request(NULL, &typical_config_request));
+  assert(!cycleiq_build_config_request(&frame, NULL));
+  assert(!cycleiq_read_config_request(&frame, NULL));
+}
+
+static void test_config_request_ranges(void) {
+  cycleiq_config_request_t before;
+  memset(&before, 0xAA, sizeof(before));
+
+  /* Every op and txn a frame can hold. */
+  for (unsigned byte = 0u; byte <= UINT8_MAX; byte++) {
+    const unsigned op = byte & 0x0Fu;
+    const unsigned txn = byte >> 4;
+    const bool valid = op <= 2u && txn >= 1u;
+    cycleiq_config_request_t request = typical_config_request;
+    cycleiq_config_request_t read;
+    cycleiq_frame_t frame = dirty_frame();
+    memset(&read, 0xAA, sizeof(read));
+
+    request.op = (cycleiq_config_request_op_t)op;
+    request.txn = (uint8_t)txn;
+    assert(cycleiq_build_config_request(&frame, &request) == valid);
+    if (!valid) {
+      assert_still_dirty(&frame);
+    }
+
+    frame = config_request_frame(CYCLEIQ_CONFIG_REQUEST_OP_WRITE);
+    frame.data[0] = (uint8_t)byte;
+    assert(cycleiq_read_config_request(&frame, &read) == valid);
+    if (valid) {
+      assert((unsigned)read.op == op && read.txn == txn);
+    } else {
+      assert(memcmp(&read, &before, sizeof(read)) == 0);
+    }
+  }
+
+  /* Values that would fit after losing their high bits. */
+  cycleiq_config_request_t wide_txn = typical_config_request;
+  cycleiq_config_request_t wide_op = typical_config_request;
+  cycleiq_frame_t frame = dirty_frame();
+  wide_txn.txn = 17u;
+  wide_op.op = (cycleiq_config_request_op_t)256;
+  assert(!cycleiq_build_config_request(&frame, &wide_txn));
+  assert(!cycleiq_build_config_request(&frame, &wide_op));
+  assert_still_dirty(&frame);
+}
+
+static bool reads_config_response(const cycleiq_frame_t *frame) {
+  cycleiq_config_response_t response;
+  return cycleiq_read_config_response(frame, &response);
+}
+
+static const cycleiq_config_response_t typical_config_response = {
+    .txn = 3u,
+    .param_id = 0x0102u,
+    .status = CYCLEIQ_CONFIG_STATUS_BUSY,
+    .read_value = 250,
+    .write_value = -305419896,
+    .kind = CYCLEIQ_CONFIG_KIND_BOOL,
+    .decimals = 1u,
+    .unit = CYCLEIQ_CONFIG_UNIT_AH,
+    .flags = 0x80u | CYCLEIQ_CONFIG_FLAG_STANDSTILL_ONLY,
+    .min = -1000,
+    .max = 100000};
+
+static cycleiq_frame_t config_response_frame(cycleiq_config_response_op_t op) {
+  cycleiq_config_response_t response = typical_config_response;
+  cycleiq_frame_t frame = dirty_frame();
+  response.op = op;
+  assert(cycleiq_build_config_response(&frame, &response));
+  return frame;
+}
+
+static void test_config_response(void) {
+  static const uint8_t ops[5][8] = {
+      {0x30, 0x02, 0x01, 0x05, 0xFA, 0x00, 0x00, 0x00},
+      {0x31, 0x02, 0x01, 0x05, 0x88, 0xA9, 0xCB, 0xED},
+      {0x32, 0x02, 0x01, 0x05, 0x02, 0x01, 0x04, 0x82},
+      {0x33, 0x02, 0x01, 0x05, 0x18, 0xFC, 0xFF, 0xFF},
+      {0x34, 0x02, 0x01, 0x05, 0xA0, 0x86, 0x01, 0x00},
+  };
+  const cycleiq_config_response_t others = {.read_value = 11,
+                                            .write_value = 22,
+                                            .kind = CYCLEIQ_CONFIG_KIND_ENUM,
+                                            .decimals = 33u,
+                                            .unit = 44u,
+                                            .flags = 55u,
+                                            .min = 66,
+                                            .max = 77};
+  cycleiq_frame_t frame;
+
+  for (unsigned op = 0u; op < 5u; op++) {
+    cycleiq_config_response_t read = others;
+    frame = config_response_frame((cycleiq_config_response_op_t)op);
+    assert_frame(&frame, 0x04C16B31u, ops[op]);
+    assert_reads_only(reads_config_response, &frame);
+
+    assert(cycleiq_read_config_response(&frame, &read));
+    assert((unsigned)read.op == op);
+    assert(read.txn == 3u && read.param_id == 0x0102u);
+    assert(read.status == CYCLEIQ_CONFIG_STATUS_BUSY);
+
+    /* Only this op's fields are set. */
+    const cycleiq_config_response_t *const typical = &typical_config_response;
+    const cycleiq_config_response_t *const meta =
+        op == CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META ? typical : &others;
+    assert(read.read_value == (op == 0u ? typical : &others)->read_value);
+    assert(read.write_value == (op == 1u ? typical : &others)->write_value);
+    assert(read.kind == meta->kind && read.decimals == meta->decimals);
+    assert(read.unit == meta->unit && read.flags == meta->flags);
+    assert(read.min == (op == 3u ? typical : &others)->min);
+    assert(read.max == (op == 4u ? typical : &others)->max);
+  }
+
+  assert(!cycleiq_build_config_response(NULL, &typical_config_response));
+  assert(!cycleiq_build_config_response(&frame, NULL));
+  assert(!cycleiq_read_config_response(&frame, NULL));
+}
+
+static void test_config_response_value_edges(void) {
+  for (size_t i = 0u; i < I32_EDGE_COUNT; i++) {
+    const int32_t value = i32_edges[i];
+    /* kind and decimals are invalid, but not in these ops. */
+    cycleiq_config_response_t response = {.param_id = 65535u,
+                                          .status = 255u,
+                                          .read_value = value,
+                                          .write_value = value,
+                                          .kind = (cycleiq_config_kind_t)3,
+                                          .decimals = 7u,
+                                          .min = value,
+                                          .max = value};
+    uint8_t data[8] = {0x00, 0xFF, 0xFF, 0xFF};
+    cycleiq_config_response_t read = {0};
+    put_i32(&data[4], value);
+
+    static const cycleiq_config_response_op_t value_ops[] = {
+        CYCLEIQ_CONFIG_RESPONSE_OP_READ, CYCLEIQ_CONFIG_RESPONSE_OP_WRITE,
+        CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MIN,
+        CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MAX};
+    for (size_t op = 0u; op < sizeof(value_ops) / sizeof(value_ops[0]); op++) {
+      cycleiq_frame_t frame = dirty_frame();
+      response.op = value_ops[op];
+      data[0] = (uint8_t)value_ops[op];
+      assert(cycleiq_build_config_response(&frame, &response));
+      assert_frame(&frame, 0x04C16B31u, data);
+      assert(cycleiq_read_config_response(&frame, &read));
+      assert(read.param_id == 65535u && read.status == 255u);
+    }
+    assert(read.read_value == value && read.write_value == value);
+    assert(read.min == value && read.max == value);
+  }
+}
+
+static void test_config_response_ranges(void) {
+  cycleiq_config_response_t before;
+  memset(&before, 0xAA, sizeof(before));
+
+  /* Every op and txn a frame can hold. */
+  for (unsigned byte = 0u; byte <= UINT8_MAX; byte++) {
+    const unsigned op = byte & 0x0Fu;
+    const unsigned txn = byte >> 4;
+    const bool valid = op <= 4u;
+    cycleiq_config_response_t response = typical_config_response;
+    cycleiq_config_response_t read;
+    cycleiq_frame_t frame = dirty_frame();
+    memset(&read, 0xAA, sizeof(read));
+
+    response.op = (cycleiq_config_response_op_t)op;
+    response.txn = (uint8_t)txn;
+    assert(cycleiq_build_config_response(&frame, &response) == valid);
+    if (!valid) {
+      assert_still_dirty(&frame);
+    }
+
+    frame = config_response_frame(CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META);
+    frame.data[0] = (uint8_t)byte;
+    assert(cycleiq_read_config_response(&frame, &read) == valid);
+    if (valid) {
+      assert((unsigned)read.op == op && read.txn == txn);
+    } else {
+      assert(memcmp(&read, &before, sizeof(read)) == 0);
+    }
+  }
+
+  /* kind, decimals, and the open unit and flags, which take every value. */
+  for (unsigned value = 0u; value <= UINT8_MAX; value++) {
+    const bool in_range[4] = {value <= 2u, value <= 6u, true, true};
+    for (unsigned field = 0u; field < 4u; field++) {
+      cycleiq_config_response_t response = typical_config_response;
+      cycleiq_config_response_t read;
+      cycleiq_frame_t frame = dirty_frame();
+      memset(&read, 0xAA, sizeof(read));
+
+      response.op = CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META;
+      switch (field) {
+      case 0u:
+        response.kind = (cycleiq_config_kind_t)value;
+        break;
+      case 1u:
+        response.decimals = (uint8_t)value;
+        break;
+      case 2u:
+        response.unit = (uint8_t)value;
+        break;
+      default:
+        response.flags = (uint8_t)value;
+        break;
+      }
+      assert(cycleiq_build_config_response(&frame, &response) ==
+             in_range[field]);
+      if (!in_range[field]) {
+        assert_still_dirty(&frame);
+      }
+
+      frame = config_response_frame(CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META);
+      frame.data[4u + field] = (uint8_t)value;
+      assert(cycleiq_read_config_response(&frame, &read) == in_range[field]);
+      if (in_range[field]) {
+        assert(read.kind == response.kind);
+        assert(read.decimals == response.decimals);
+        assert(read.unit == response.unit && read.flags == response.flags);
+      } else {
+        assert(memcmp(&read, &before, sizeof(read)) == 0);
+      }
+    }
+  }
+
+  /* Values that would fit after losing their high bits. */
+  cycleiq_config_response_t wide_txn = typical_config_response;
+  cycleiq_config_response_t wide_op = typical_config_response;
+  cycleiq_config_response_t wide_kind = typical_config_response;
+  cycleiq_frame_t frame = dirty_frame();
+  wide_txn.txn = 16u;
+  wide_op.op = (cycleiq_config_response_op_t)256;
+  wide_kind.op = CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META;
+  wide_kind.kind = (cycleiq_config_kind_t)256;
+  assert(!cycleiq_build_config_response(&frame, &wide_txn));
+  assert(!cycleiq_build_config_response(&frame, &wide_op));
+  assert(!cycleiq_build_config_response(&frame, &wide_kind));
+  assert_still_dirty(&frame);
+}
+
 static bool reads_tuning_log(const cycleiq_frame_t *frame) {
   cycleiq_tuning_log_t log;
   return cycleiq_read_tuning_log(frame, &log);
@@ -1310,6 +1617,11 @@ int main(void) {
   test_info();
   test_info_rejected();
   test_info_edges();
+  test_config_request();
+  test_config_request_ranges();
+  test_config_response();
+  test_config_response_value_edges();
+  test_config_response_ranges();
   test_tuning_log();
   test_tuning_log_unknown_pages();
   test_tuning_log_not_available();

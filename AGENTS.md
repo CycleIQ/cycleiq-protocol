@@ -138,7 +138,6 @@ Only after the `protocol-change` issue is approved:
 2. `include/cycleiq_protocol.h`: the `CYCLEIQ_MSG_*` number, the
    `CYCLEIQ_ID_*`, the enum constants (open: `#define`; closed: a C enum), a
    struct with the DBC's signal names, and the builder and reader prototypes.
-   The v1 messages without a struct yet already have their IDs and enums.
 3. `src/cycleiq_frames.c`: a new ID goes in `cycleiq_msg_of()`. The builder
    checks pointers and ranges before it touches the frame, then calls
    `cycleiq_frame_start()` and the generated pack function. The reader checks

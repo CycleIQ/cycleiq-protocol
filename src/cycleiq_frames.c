@@ -166,6 +166,58 @@ bool cycleiq_read_walk(const cycleiq_frame_t *frame, cycleiq_walk_t *walk) {
   return true;
 }
 
+bool cycleiq_build_config_request(cycleiq_frame_t *frame,
+                                  const cycleiq_config_request_t *request) {
+  if (frame == NULL || request == NULL ||
+      !cycleiq_dbc_config_request_txn_is_in_range(request->txn)) {
+    return false;
+  }
+
+  struct cycleiq_dbc_config_request_t raw = {
+      .txn = request->txn,
+      .param_id = request->param_id,
+  };
+  switch (request->op) {
+  case CYCLEIQ_CONFIG_REQUEST_OP_READ:
+  case CYCLEIQ_CONFIG_REQUEST_OP_DESCRIBE:
+    break;
+  case CYCLEIQ_CONFIG_REQUEST_OP_WRITE:
+    raw.value = request->value;
+    break;
+  default:
+    return false;
+  }
+  raw.op = (uint8_t)request->op;
+  cycleiq_frame_start(frame, CYCLEIQ_ID_CONFIG_REQUEST);
+  return cycleiq_dbc_config_request_pack(frame->data, &raw,
+                                         sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_config_request(const cycleiq_frame_t *frame,
+                                 cycleiq_config_request_t *request) {
+  struct cycleiq_dbc_config_request_t raw;
+  if (request == NULL || !cycleiq_frame_is(frame, CYCLEIQ_ID_CONFIG_REQUEST) ||
+      cycleiq_dbc_config_request_unpack(&raw, frame->data, frame->len) != 0 ||
+      !cycleiq_dbc_config_request_txn_is_in_range(raw.txn)) {
+    return false;
+  }
+
+  switch (raw.op) {
+  case CYCLEIQ_CONFIG_REQUEST_OP_READ:
+  case CYCLEIQ_CONFIG_REQUEST_OP_DESCRIBE:
+    break;
+  case CYCLEIQ_CONFIG_REQUEST_OP_WRITE:
+    request->value = raw.value;
+    break;
+  default:
+    return false;
+  }
+  request->op = (cycleiq_config_request_op_t)raw.op;
+  request->txn = raw.txn;
+  request->param_id = raw.param_id;
+  return true;
+}
+
 bool cycleiq_build_state(cycleiq_frame_t *frame, const cycleiq_state_t *state) {
   /* The C enums are compared at full width: narrowed to the generated
    * functions' uint8_t, 256 would pass as 0. */
@@ -544,6 +596,92 @@ bool cycleiq_read_info(const cycleiq_frame_t *frame, cycleiq_info_t *info) {
     return false;
   }
   info->page = raw.page;
+  return true;
+}
+
+bool cycleiq_build_config_response(cycleiq_frame_t *frame,
+                                   const cycleiq_config_response_t *response) {
+  if (frame == NULL || response == NULL ||
+      !cycleiq_dbc_config_response_txn_is_in_range(response->txn)) {
+    return false;
+  }
+
+  struct cycleiq_dbc_config_response_t raw = {
+      .txn = response->txn,
+      .param_id = response->param_id,
+      .status = response->status,
+  };
+  switch (response->op) {
+  case CYCLEIQ_CONFIG_RESPONSE_OP_READ:
+    raw.read_value = response->read_value;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_WRITE:
+    raw.write_value = response->write_value;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META:
+    if ((unsigned)response->kind > CYCLEIQ_CONFIG_KIND_BOOL ||
+        !cycleiq_dbc_config_response_decimals_is_in_range(response->decimals)) {
+      return false;
+    }
+    raw.kind = (uint8_t)response->kind;
+    raw.decimals = response->decimals;
+    raw.unit = response->unit;
+    raw.flags = response->flags;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MIN:
+    raw.min = response->min;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MAX:
+    raw.max = response->max;
+    break;
+  default:
+    return false;
+  }
+  raw.op = (uint8_t)response->op;
+  cycleiq_frame_start(frame, CYCLEIQ_ID_CONFIG_RESPONSE);
+  return cycleiq_dbc_config_response_pack(frame->data, &raw,
+                                          sizeof(frame->data)) > 0;
+}
+
+bool cycleiq_read_config_response(const cycleiq_frame_t *frame,
+                                  cycleiq_config_response_t *response) {
+  struct cycleiq_dbc_config_response_t raw;
+  if (response == NULL ||
+      !cycleiq_frame_is(frame, CYCLEIQ_ID_CONFIG_RESPONSE) ||
+      cycleiq_dbc_config_response_unpack(&raw, frame->data, frame->len) != 0) {
+    return false;
+  }
+
+  switch (raw.op) {
+  case CYCLEIQ_CONFIG_RESPONSE_OP_READ:
+    response->read_value = raw.read_value;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_WRITE:
+    response->write_value = raw.write_value;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META:
+    if (!cycleiq_dbc_config_response_kind_is_in_range(raw.kind) ||
+        !cycleiq_dbc_config_response_decimals_is_in_range(raw.decimals)) {
+      return false;
+    }
+    response->kind = (cycleiq_config_kind_t)raw.kind;
+    response->decimals = raw.decimals;
+    response->unit = raw.unit;
+    response->flags = raw.flags;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MIN:
+    response->min = raw.min;
+    break;
+  case CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MAX:
+    response->max = raw.max;
+    break;
+  default:
+    return false;
+  }
+  response->op = (cycleiq_config_response_op_t)raw.op;
+  response->txn = raw.txn;
+  response->param_id = raw.param_id;
+  response->status = raw.status;
   return true;
 }
 

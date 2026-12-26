@@ -18,10 +18,10 @@ the design is in [`docs/spec.md`](docs/spec.md) (wire format and behaviour) and
 [`docs/architecture.md`](docs/architecture.md) (library, DBC, codegen,
 conformance vectors).
 
-The C library has the v1 IDs and enums, and builders and readers for the frames
-the display sends (heartbeat, OFF, command and walk) and for the ESC's
-telemetry (state, live, rider, battery, thermals and counters), info and tuning
-log. The config channel is still to come.
+The C library has the v1 IDs and enums, and a builder and a reader for every v1
+frame: the ones the display sends (heartbeat, OFF, command, walk and config
+request) and the ESC's (state, live, rider, battery, thermals, counters, info,
+config response and tuning log). The behaviour helpers are still to come.
 
 ## Frames in v0.1.0
 

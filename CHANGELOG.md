@@ -29,6 +29,8 @@ understand each other.
   - `0x00C16A02` OFF: reason
   - `0x00C16A03` command: sequence number, command, argument
   - `0x00C16A04` walk: counter
+  - `0x04C16A30` config request: read, write or describe one rider parameter,
+    with a transaction number, the parameter's id and, to write, the new value
 - Telemetry frames, ESC → display. A field the ESC can't measure is sent as its
   NA value; in the C structs, `<field>_valid` is then false:
   - `0x01C16B10` state: gear, assist mode, ride mode, walk, brake and throttle
@@ -41,12 +43,17 @@ understand each other.
   - `0x03C16B14` thermals: motor and FET °C (each or NA)
 - Multiplexed frames, ESC → display, one page per frame. In C, one struct holds
   every page's fields and a constant names each page; a reader sets only the
-  fields of the page it read, and rejects a page it doesn't know:
+  fields of the page it read, and rejects a page it doesn't know. A config
+  frame's page is its op:
   - `0x03C16B15` counters: the ESC boot id with distance, energy drawn, energy
     regenerated, charge drawn or charge regenerated
   - `0x03C16B16` info: protocol version, hardware variant, boot id and
     parameter-layout version; app version, available assist modes, gear count
     and capabilities; the end of the rider parameter ids
+  - `0x04C16B31` config response: the request's transaction number (0 =
+    unsolicited), parameter id and status, with the value read, the value in
+    force after a write, or the parameter's description (kind, decimals, unit
+    and flags; min; max)
   - `0x06C16B40` tuning log (opt-in): sample number with cadence, torque and
     speed (each or NA) and flags; `f`, phase and battery current targets; phase
     current command, limiter scale, bound and assist-limited reason
