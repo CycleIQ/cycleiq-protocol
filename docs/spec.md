@@ -185,7 +185,8 @@ rider switches off ──OFF ×3──▶ ESC: assist 0, save, gate driver off, 
   display last saw (0 before the first info frame).
 - The ESC counts a heartbeat as alive only if its major matches and its
   sequence number differs from the previous one, so a stuck transmitter
-  repeating one frame doesn't keep assist on.
+  repeating one frame doesn't keep assist on. The first heartbeat after BOOT has
+  no previous one, so it isn't alive yet.
 - A heartbeat is **stale 300 ms** after the last alive one. What the ESC does
   then is ADR 0011's: hold the current state for the hold time (about 3 s),
   then zero assist (or limp-home), then OFF after about 60 s. Those times are
@@ -286,8 +287,9 @@ argument.
   frame every **100 ms**, with a counter that goes up by 1 each frame
   (wrapping 255 → 0). On release it just stops.
 - The ESC treats walk as requested while frames with a changing counter keep
-  arriving, and drops it **300 ms** after the last one (ADR 0011). Walk is
-  never latched by the protocol.
+  arriving, and drops it **300 ms** after the last one (ADR 0011). The first
+  walk frame after BOOT only gives the counter to compare with. Walk is never
+  latched by the protocol.
 - `walk_active` in the state frame is the truth; the display shows that.
 - The display stops sending walk frames when it has lost the ESC.
 
@@ -304,7 +306,7 @@ argument.
 | [info](protocol.md#info) | at BOOT, on sync, on boot-id mismatch, on change | none | never within a boot id |
 | [tuning log](protocol.md#tuning_log) | when enabled (tuner parameter, default off) | 20 ms (3 pages per sample) | not tracked |
 
-- "Stale after" is three periods. Past it, the display blanks that frame's
+- "Stale after" is three periods. From then on, the display blanks that frame's
   fields; it doesn't show an old value.
 - On a sync command the ESC sends every frame once, then resumes its
   schedule.

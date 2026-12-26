@@ -57,7 +57,10 @@ understand each other.
   - `0x06C16B40` tuning log (opt-in): sample number with cadence, torque and
     speed (each or NA) and flags; `f`, phase and battery current targets; phase
     current command, limiter scale, bound and assist-limited reason
-- Constants for every v1 enum and bit field.
+- Constants for every v1 enum and bit field, and for the protocol version.
+- `cycleiq_link.h`, with the timing of `docs/spec.md`: `cycleiq_fresh_t` for the
+  display (stale telemetry, lost ESC, new boot id) and `cycleiq_alive_t` for the
+  ESC (heartbeat, walk, when to send info again).
 
 ### Changed
 
