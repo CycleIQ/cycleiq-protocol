@@ -28,8 +28,10 @@ agree on. `cycleiq_fresh_t` tells the display which telemetry is stale and when 
 ESC is lost or restarted; `cycleiq_alive_t` tells the ESC whether the display is
 alive, whether it asks for walk and when to send info again. `cycleiq_cmd_tx_t`
 numbers, queues and resends the display's ride commands; `cycleiq_cmd_rx_t`
-makes sure that the ESC applies each one once. The helper for config
-transactions is still to come.
+makes sure that the ESC applies each one once. `cycleiq_cfg_client_t` runs the
+display's config transactions, from the request to the full answer or a timeout;
+`cycleiq_cfg_server_t` makes sure that the ESC handles each request once, and
+repeats its answer for a resend.
 
 ## Frames in v0.1.0
 

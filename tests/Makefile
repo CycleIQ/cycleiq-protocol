@@ -1,7 +1,7 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -Wall -Wextra -Werror -pedantic
 
-TEST_BINS := test_protocol test_link test_cmd
+TEST_BINS := test_protocol test_link test_cmd test_cfg
 LIB_SRCS := $(wildcard ../src/*.c ../gen/*.c)
 HEADERS := $(wildcard ../include/*.h ../src/*.h ../gen/*.h)
 
@@ -17,6 +17,7 @@ run: $(TEST_BINS)
 	./test_protocol
 	./test_link
 	./test_cmd
+	./test_cfg
 
 clean:
 	rm -f $(TEST_BINS)

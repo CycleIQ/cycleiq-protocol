@@ -65,6 +65,10 @@ understand each other.
   display (numbering, queue, resends, the answer or a timeout) and
   `cycleiq_cmd_rx_t` for the ESC (each command applied once, its answer kept for
   the state frame).
+- Config transactions in `cycleiq_link.h`: `cycleiq_cfg_client_t` for the
+  display (numbering, resends, the full answer or a timeout, a write that wasn't
+  saved) and `cycleiq_cfg_server_t` for the ESC (each request handled once, its
+  answer repeated for a resend).
 
 ### Changed
 
