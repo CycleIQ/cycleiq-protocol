@@ -249,9 +249,10 @@ cycleiq_msg_t cycleiq_msg_of(uint32_t id);
  * If <field>_valid is false, a builder ignores the field and sends the NA
  * value, and a reader has set the field to 0.
  *
- * Counters, info and the tuning log send one page per frame. The struct holds
- * every page's fields: a builder uses only the selected page's, and a reader
- * sets only those of the page it read and leaves the others as they were. */
+ * Counters, info, the config frames and the tuning log send one page per frame;
+ * a config frame's page is its op. The struct holds every page's fields: a
+ * builder uses only the selected page's, and a reader sets only those of the
+ * page it read and leaves the others as they were. */
 
 /* Display -> ESC */
 
@@ -276,6 +277,14 @@ typedef struct {
   uint8_t counter;
 } cycleiq_walk_t;
 
+typedef struct {
+  cycleiq_config_request_op_t op;
+  uint8_t txn; /* 1-15 */
+  uint16_t param_id;
+  /* CYCLEIQ_CONFIG_REQUEST_OP_WRITE */
+  int32_t value; /* in the parameter's own scale */
+} cycleiq_config_request_t;
+
 bool cycleiq_build_heartbeat(cycleiq_frame_t *frame,
                              const cycleiq_heartbeat_t *heartbeat);
 bool cycleiq_read_heartbeat(const cycleiq_frame_t *frame,
@@ -291,6 +300,11 @@ bool cycleiq_read_command(const cycleiq_frame_t *frame,
 
 bool cycleiq_build_walk(cycleiq_frame_t *frame, const cycleiq_walk_t *walk);
 bool cycleiq_read_walk(const cycleiq_frame_t *frame, cycleiq_walk_t *walk);
+
+bool cycleiq_build_config_request(cycleiq_frame_t *frame,
+                                  const cycleiq_config_request_t *request);
+bool cycleiq_read_config_request(const cycleiq_frame_t *frame,
+                                 cycleiq_config_request_t *request);
 
 /* ESC -> display */
 
@@ -371,6 +385,29 @@ typedef struct {
   uint16_t rider_param_id_end; /* one past the highest id */
 } cycleiq_info_t;
 
+/* Values, min and max are in the parameter's own scale: the shown value is
+ * value / 10^decimals. The answer to DESCRIBE is three frames, one per DESC op,
+ * or DESC_META alone if the status isn't OK. */
+typedef struct {
+  cycleiq_config_response_op_t op;
+  uint8_t txn; /* the request's, 1-15; 0 = unsolicited */
+  uint16_t param_id;
+  uint8_t status; /* CYCLEIQ_CONFIG_STATUS_* */
+  /* CYCLEIQ_CONFIG_RESPONSE_OP_READ */
+  int32_t read_value;
+  /* CYCLEIQ_CONFIG_RESPONSE_OP_WRITE */
+  int32_t write_value; /* the value now in force */
+  /* CYCLEIQ_CONFIG_RESPONSE_OP_DESC_META */
+  cycleiq_config_kind_t kind;
+  uint8_t decimals; /* 0-6 */
+  uint8_t unit;     /* CYCLEIQ_CONFIG_UNIT_* */
+  uint8_t flags;    /* CYCLEIQ_CONFIG_FLAG_* bits */
+  /* CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MIN */
+  int32_t min;
+  /* CYCLEIQ_CONFIG_RESPONSE_OP_DESC_MAX */
+  int32_t max;
+} cycleiq_config_response_t;
+
 /* A sample is three frames, one per page, with the same sample number. */
 typedef struct {
   uint8_t page; /* CYCLEIQ_TUNING_LOG_PAGE_* */
@@ -420,6 +457,11 @@ bool cycleiq_read_counters(const cycleiq_frame_t *frame,
 
 bool cycleiq_build_info(cycleiq_frame_t *frame, const cycleiq_info_t *info);
 bool cycleiq_read_info(const cycleiq_frame_t *frame, cycleiq_info_t *info);
+
+bool cycleiq_build_config_response(cycleiq_frame_t *frame,
+                                   const cycleiq_config_response_t *response);
+bool cycleiq_read_config_response(const cycleiq_frame_t *frame,
+                                  cycleiq_config_response_t *response);
 
 bool cycleiq_build_tuning_log(cycleiq_frame_t *frame,
                               const cycleiq_tuning_log_t *log);
