@@ -61,6 +61,10 @@ understand each other.
 - `cycleiq_link.h`, with the timing of `docs/spec.md`: `cycleiq_fresh_t` for the
   display (stale telemetry, lost ESC, new boot id) and `cycleiq_alive_t` for the
   ESC (heartbeat, walk, when to send info again).
+- Ride command sequencing in `cycleiq_link.h`: `cycleiq_cmd_tx_t` for the
+  display (numbering, queue, resends, the answer or a timeout) and
+  `cycleiq_cmd_rx_t` for the ESC (each command applied once, its answer kept for
+  the state frame).
 
 ### Changed
 

@@ -9,7 +9,7 @@ which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/00
 
 **Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
 Python codec and `vectors/vectors.json`, the frame API for every v1 message, and
-the freshness and liveness helpers. The issues that build the rest are grouped
+the freshness, liveness and ride command helpers. The issues that build the rest are grouped
 under the protocol v1 epics in this repo.
 
 ## Principles
@@ -42,7 +42,8 @@ include/cycleiq_protocol.h       public: IDs, enums, frame structs, builders, re
 include/cycleiq_link.h           public: behaviour helpers (freshness, commands, config)
 src/cycleiq_frames.c             builders and readers, over gen/
 src/cycleiq_fresh.c              freshness and liveness
-src/cycleiq_cmd.c                command sequencing and walk/heartbeat counters
+src/cycleiq_cmd.c                ride command sequencing
+src/cycleiq_time.h               internal: elapsed time on a now_ms that wraps
 src/cycleiq_cfg.c                config transactions
 vectors/vectors.json             conformance vectors: the source
 vectors/cycleiq_vectors.{h,c}    generated C tables and runner, committed
@@ -141,8 +142,8 @@ computed, so nothing looks fresh again when `now_ms` wraps around.
 | --- | --- | --- |
 | `cycleiq_fresh_t` | display | per-message last-receive time; `cycleiq_fresh_ok()` against the spec's stale times, `cycleiq_fresh_page_ok()` for one page of counters or info; `cycleiq_esc_lost()` after 1 s of silence; boot-id change detection |
 | `cycleiq_alive_t` | ESC | heartbeat liveness: alive only on a matching major and a changed `seq`; `cycleiq_alive_stale()` after 300 ms; `cycleiq_alive_take_info_due()`, the boot-id mismatch timer that triggers re-sending info. The same counter check, with 300 ms, for walk (`cycleiq_alive_walk_requested()`). |
-| `cycleiq_cmd_tx_t` | display | command numbering, a queue of 4, one in flight, resend every 100 ms up to 5 times, completion on the echo in state, the result or a timeout reported to the caller |
-| `cycleiq_cmd_rx_t` | ESC | duplicate detection on `seq`; the caller applies new commands and reports the result, which the helper keeps for the next state frame |
+| `cycleiq_cmd_tx_t` | display | command numbering, a queue of 4, one in flight, resend every 100 ms up to 5 times, completion on the echo in state, the result or a timeout reported to the caller; `cycleiq_cmd_tx_reset()` drops everything when the ESC is lost, but numbering goes on |
+| `cycleiq_cmd_rx_t` | ESC | duplicate detection on `seq`; the caller applies new commands and reports the result, which the helper keeps for the next state frame; a number is echoed only once it has its result |
 | `cycleiq_cfg_client_t` | display | one transaction in flight, `txn` numbering, 200 ms retry up to 3 times, assembling the three `DESCRIBE` responses, unsolicited `STORE_FAILED` |
 | `cycleiq_cfg_server_t` | ESC | duplicate detection with the cached response; the caller does the actual read, validate and stage (CycleIQ/bldc#57, #66) |
 

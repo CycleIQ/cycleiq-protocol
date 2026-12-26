@@ -3,6 +3,7 @@ build/
 *.d
 tests/test_protocol
 tests/test_link
+tests/test_cmd
 __pycache__/
 .venv/
 bench-*.log

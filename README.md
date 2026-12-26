@@ -23,11 +23,13 @@ frame: the ones the display sends (heartbeat, OFF, command, walk and config
 request) and the ESC's (state, live, rider, battery, thermals, counters, info,
 config response and tuning log).
 
-[`cycleiq_link.h`](include/cycleiq_link.h) has the timing both sides must agree
-on. `cycleiq_fresh_t` tells the display which telemetry is stale and when the
+[`cycleiq_link.h`](include/cycleiq_link.h) has the behaviour both sides must
+agree on. `cycleiq_fresh_t` tells the display which telemetry is stale and when the
 ESC is lost or restarted; `cycleiq_alive_t` tells the ESC whether the display is
-alive, whether it asks for walk and when to send info again. The helpers for
-commands and config transactions are still to come.
+alive, whether it asks for walk and when to send info again. `cycleiq_cmd_tx_t`
+numbers, queues and resends the display's ride commands; `cycleiq_cmd_rx_t`
+makes sure that the ESC applies each one once. The helper for config
+transactions is still to come.
 
 ## Frames in v0.1.0
 

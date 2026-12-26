@@ -248,6 +248,9 @@ argument.
 - The display numbers each new command 1–255 (wrapping 255 → 1; 0 is never
   sent) and keeps **one command in flight**. Further button presses wait in a
   short queue (the library's holds 4).
+- Numbering goes on when the display loses the ESC. It skips the number in the
+  last `cmd_seq` received: a display that restarted counts from 1 again, and
+  an ESC that didn't restart would take that number for a resend.
 - The ESC remembers the sequence number of the last command it received. A
   command with the same number is a resend: it is **not applied again**, and
   the ESC repeats its answer. So a resent gear-up can't shift twice.

@@ -1,7 +1,8 @@
 #ifndef CYCLEIQ_LINK_H
 #define CYCLEIQ_LINK_H
 
-/* CycleIQ protocol v1: the timing both sides must agree on (docs/spec.md).
+/* CycleIQ protocol v1: the behaviour both sides must agree on
+ * (docs/spec.md).
  *
  * Each helper is a struct the caller owns, set up by its init function. The
  * helpers send nothing and have no clock: now_ms is a millisecond counter that
@@ -100,6 +101,87 @@ bool cycleiq_alive_walk_requested(cycleiq_alive_t *alive, uint32_t now_ms);
  * have carried another boot id for 1 s. True once, and again every second until
  * the boot id matches. */
 bool cycleiq_alive_take_info_due(cycleiq_alive_t *alive, uint32_t now_ms);
+
+/* Display: ride commands, one at a time, resent until the ESC answers. */
+
+/* One in flight and a queue of 4. */
+#define CYCLEIQ_CMD_TX_CAPACITY 5u
+
+typedef struct {
+  cycleiq_command_t commands[CYCLEIQ_CMD_TX_CAPACITY]; /* oldest first */
+  uint8_t count;
+  uint8_t sends; /* of commands[0]; 0 = not in flight yet, not numbered */
+  uint32_t sent_ms;
+  uint8_t last_seq; /* the last number given out */
+  uint8_t esc_seq;  /* the last command's number, as the ESC reports it */
+} cycleiq_cmd_tx_t;
+
+typedef enum {
+  CYCLEIQ_CMD_TX_NOTHING,
+  CYCLEIQ_CMD_TX_SEND,
+  CYCLEIQ_CMD_TX_TIMED_OUT,
+} cycleiq_cmd_tx_event_t;
+
+/* At power-on. */
+void cycleiq_cmd_tx_init(cycleiq_cmd_tx_t *tx);
+
+/* When the ESC is lost: drops the command in flight and the queue, without
+ * reporting them. */
+void cycleiq_cmd_tx_reset(cycleiq_cmd_tx_t *tx);
+
+/* Adds a CYCLEIQ_COMMAND_*; arg is 0 for commands without an argument. False if
+ * the queue is full: the command is not sent. */
+bool cycleiq_cmd_tx_submit(cycleiq_cmd_tx_t *tx, uint8_t cmd, uint8_t arg);
+
+/* Call it every few milliseconds.
+ * SEND: send *frame now, a new command or a resend.
+ * TIMED_OUT: *timed_out was sent and then resent 5 times without an answer, and
+ * is dropped. The next command goes out with the next call.
+ * Only that event's output is written. */
+cycleiq_cmd_tx_event_t cycleiq_cmd_tx_poll(cycleiq_cmd_tx_t *tx,
+                                           uint32_t now_ms,
+                                           cycleiq_frame_t *frame,
+                                           cycleiq_command_t *timed_out);
+
+/* Hand in every received frame. True if it is a state frame that answers the
+ * command in flight: *answered is that command and *result its
+ * CYCLEIQ_COMMAND_RESULT_*. Otherwise neither is written. */
+bool cycleiq_cmd_tx_receive(cycleiq_cmd_tx_t *tx, const cycleiq_frame_t *frame,
+                            cycleiq_command_t *answered, uint8_t *result);
+
+/* ESC: applies each ride command once, and answers it. */
+
+typedef struct {
+  uint8_t received_seq; /* 0 = none since BOOT */
+  uint8_t answered_seq; /* the last one with a result; 0 = none */
+  uint8_t result;       /* of answered_seq */
+} cycleiq_cmd_rx_t;
+
+typedef enum {
+  CYCLEIQ_CMD_RX_NOT_A_COMMAND,
+  CYCLEIQ_CMD_RX_NEW,
+  CYCLEIQ_CMD_RX_DUPLICATE,
+} cycleiq_cmd_rx_event_t;
+
+/* At every BOOT: no command yet. */
+void cycleiq_cmd_rx_init(cycleiq_cmd_rx_t *rx);
+
+/* Hand in every received frame.
+ * NEW: apply or reject *command, then call cycleiq_cmd_rx_report().
+ * DUPLICATE: a resend; don't apply it. *command is not written.
+ * After both, send a state frame in the next tick. */
+cycleiq_cmd_rx_event_t cycleiq_cmd_rx_accept(cycleiq_cmd_rx_t *rx,
+                                             const cycleiq_frame_t *frame,
+                                             cycleiq_command_t *command);
+
+/* The new command's CYCLEIQ_COMMAND_RESULT_*. False, and nothing changes, if no
+ * command is waiting for one, or if it is NONE or above 15. */
+bool cycleiq_cmd_rx_report(cycleiq_cmd_rx_t *rx, uint8_t result);
+
+/* Sets cmd_seq and cmd_result, for every state frame. A new command shows up
+ * only once its result is reported, so the display never sees one without the
+ * other. */
+void cycleiq_cmd_rx_answer(const cycleiq_cmd_rx_t *rx, cycleiq_state_t *state);
 
 #ifdef __cplusplus
 }

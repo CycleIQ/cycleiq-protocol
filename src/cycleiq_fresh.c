@@ -5,6 +5,7 @@
 
 /* By path: gen/ is not on the consumers' include path. */
 #include "../gen/cycleiq_dbc.h"
+#include "cycleiq_time.h"
 
 #define ESC_LOST_MS 1000u
 #define HEARTBEAT_STALE_MS 300u
@@ -13,11 +14,6 @@
 
 #define STALE_PERIODS 3u
 #define NEVER_STALE 0u
-
-/* Unsigned, so it stays right when now_ms wraps around. */
-static bool elapsed(uint32_t since_ms, uint32_t now_ms, uint32_t duration_ms) {
-  return now_ms - since_ms >= duration_ms;
-}
 
 /* Display */
 
@@ -120,14 +116,14 @@ static void fresh_forget_all(cycleiq_fresh_t *fresh) {
 /* Records what has expired instead of only working it out from the times, or it
  * would be fresh again once now_ms has gone all the way round. */
 static void fresh_expire(cycleiq_fresh_t *fresh, uint32_t now_ms) {
-  if (elapsed(fresh->esc_frame_ms, now_ms, ESC_LOST_MS)) {
+  if (cycleiq_elapsed(fresh->esc_frame_ms, now_ms, ESC_LOST_MS)) {
     fresh->esc_lost = true;
     fresh_forget_all(fresh);
   }
   for (size_t i = 0u; i < CYCLEIQ_FRESH_SLOTS; i++) {
     const uint32_t stale_ms = fresh_slots[i].stale_ms;
     if (stale_ms != NEVER_STALE &&
-        elapsed(fresh->received_ms[i], now_ms, stale_ms)) {
+        cycleiq_elapsed(fresh->received_ms[i], now_ms, stale_ms)) {
       fresh->received[i] = false;
     }
   }
@@ -218,7 +214,7 @@ static bool alive_counter_receive(cycleiq_alive_counter_t *counter,
 /* Keeps the last value: repeating it later is still no sign of life. */
 static void alive_counter_expire(cycleiq_alive_counter_t *counter,
                                  uint32_t now_ms, uint32_t stale_ms) {
-  if (elapsed(counter->alive_ms, now_ms, stale_ms)) {
+  if (cycleiq_elapsed(counter->alive_ms, now_ms, stale_ms)) {
     counter->alive = false;
   }
 }
@@ -276,7 +272,7 @@ bool cycleiq_alive_walk_requested(cycleiq_alive_t *alive, uint32_t now_ms) {
 bool cycleiq_alive_take_info_due(cycleiq_alive_t *alive, uint32_t now_ms) {
   alive_expire(alive, now_ms);
   if (!alive->boot_id_differs ||
-      !elapsed(alive->boot_id_differs_ms, now_ms, INFO_RESEND_MS)) {
+      !cycleiq_elapsed(alive->boot_id_differs_ms, now_ms, INFO_RESEND_MS)) {
     return false;
   }
   alive->boot_id_differs_ms = now_ms;
