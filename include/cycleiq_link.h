@@ -183,6 +183,115 @@ bool cycleiq_cmd_rx_report(cycleiq_cmd_rx_t *rx, uint8_t result);
  * other. */
 void cycleiq_cmd_rx_answer(const cycleiq_cmd_rx_t *rx, cycleiq_state_t *state);
 
+/* Display: reads, writes and describes rider parameters, one transaction at a
+ * time, resent until the ESC's answer is complete. */
+
+typedef struct {
+  bool busy; /* from the request to its answer or timeout */
+  cycleiq_config_request_t request;
+  uint8_t sends; /* of request; 0 = not sent yet */
+  uint32_t sent_ms;
+  uint8_t received_ops;             /* bit n: response op n */
+  cycleiq_config_response_t answer; /* merged from received_ops */
+} cycleiq_cfg_client_t;
+
+typedef enum {
+  CYCLEIQ_CFG_CLIENT_NOTHING,
+  CYCLEIQ_CFG_CLIENT_SEND,
+  CYCLEIQ_CFG_CLIENT_TIMED_OUT,
+} cycleiq_cfg_client_event_t;
+
+typedef enum {
+  CYCLEIQ_CFG_CLIENT_RX_NOTHING,
+  CYCLEIQ_CFG_CLIENT_RX_ANSWERED,
+  CYCLEIQ_CFG_CLIENT_RX_STORE_FAILED,
+} cycleiq_cfg_client_rx_event_t;
+
+/* At power-on. */
+void cycleiq_cfg_client_init(cycleiq_cfg_client_t *client);
+
+/* When the ESC is lost: drops the transaction in flight without reporting it.
+ */
+void cycleiq_cfg_client_reset(cycleiq_cfg_client_t *client);
+
+/* Start a transaction; the next poll sends it. False, and nothing changes, if
+ * one is still in flight. */
+bool cycleiq_cfg_client_read(cycleiq_cfg_client_t *client, uint16_t param_id);
+bool cycleiq_cfg_client_write(cycleiq_cfg_client_t *client, uint16_t param_id,
+                              int32_t value);
+bool cycleiq_cfg_client_describe(cycleiq_cfg_client_t *client,
+                                 uint16_t param_id);
+
+/* Call it every few milliseconds.
+ * SEND: send *frame now, a new request or a resend.
+ * TIMED_OUT: *timed_out was sent and then resent 3 times without a full answer,
+ * and is dropped. A write may still have been applied.
+ * Only that event's output is written. */
+cycleiq_cfg_client_event_t
+cycleiq_cfg_client_poll(cycleiq_cfg_client_t *client, uint32_t now_ms,
+                        cycleiq_frame_t *frame,
+                        cycleiq_config_request_t *timed_out);
+
+/* Hand in every received frame. *response is written only with an event.
+ * ANSWERED: the transaction in flight is over. Check the status first. The
+ * answer to a describe has the op DESC_META and, if its status is OK, min and
+ * max as well.
+ * STORE_FAILED: the ESC couldn't save an earlier write of response->param_id
+ * that it had answered with OK. The transaction in flight goes on. */
+cycleiq_cfg_client_rx_event_t
+cycleiq_cfg_client_receive(cycleiq_cfg_client_t *client,
+                           const cycleiq_frame_t *frame,
+                           cycleiq_config_response_t *response);
+
+/* ESC: handles each config request once, and repeats its answer if the display
+ * asks again. */
+
+/* The answer to a describe: DESC_META, DESC_MIN and DESC_MAX. */
+#define CYCLEIQ_CFG_ANSWER_FRAMES 3u
+
+typedef struct {
+  cycleiq_config_request_t request; /* the last one; txn 0 = none since BOOT */
+  cycleiq_frame_t answer[CYCLEIQ_CFG_ANSWER_FRAMES];
+  uint8_t answer_count; /* 0 = request isn't answered yet */
+  uint8_t sent_count;   /* of answer */
+} cycleiq_cfg_server_t;
+
+typedef enum {
+  CYCLEIQ_CFG_SERVER_NOT_A_REQUEST,
+  CYCLEIQ_CFG_SERVER_NEW,
+  CYCLEIQ_CFG_SERVER_DUPLICATE,
+} cycleiq_cfg_server_event_t;
+
+/* At every BOOT: no request yet. */
+void cycleiq_cfg_server_init(cycleiq_cfg_server_t *server);
+
+/* Hand in every frame received while the display's heartbeat is alive.
+ * NEW: read, write or describe as *request says, then call
+ * cycleiq_cfg_server_answer(). What was left to send of the previous answer is
+ * dropped.
+ * DUPLICATE: a resend; don't apply it. cycleiq_cfg_server_poll() gives out the
+ * same answer again. *request is not written. */
+cycleiq_cfg_server_event_t
+cycleiq_cfg_server_accept(cycleiq_cfg_server_t *server,
+                          const cycleiq_frame_t *frame,
+                          cycleiq_config_request_t *request);
+
+/* The answer to *request, as cycleiq_cfg_server_accept() gave it out: the
+ * status and the read_value, the write_value or the whole description. Its op,
+ * txn and param_id are ignored: they come from the request.
+ * False, and nothing changes, if *request is already answered or no longer the
+ * last one, or if the description is out of range.
+ * A STORE_FAILED that comes later is no answer: send it with
+ * cycleiq_build_config_response(), as a WRITE with txn 0. */
+bool cycleiq_cfg_server_answer(cycleiq_cfg_server_t *server,
+                               const cycleiq_config_request_t *request,
+                               const cycleiq_config_response_t *response);
+
+/* True if there is a frame to send: *frame, the next one of the answer. Call it
+ * as often as the ESC has room for a frame. */
+bool cycleiq_cfg_server_poll(cycleiq_cfg_server_t *server,
+                             cycleiq_frame_t *frame);
+
 #ifdef __cplusplus
 }
 #endif

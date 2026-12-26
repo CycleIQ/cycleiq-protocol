@@ -144,8 +144,8 @@ computed, so nothing looks fresh again when `now_ms` wraps around.
 | `cycleiq_alive_t` | ESC | heartbeat liveness: alive only on a matching major and a changed `seq`; `cycleiq_alive_stale()` after 300 ms; `cycleiq_alive_take_info_due()`, the boot-id mismatch timer that triggers re-sending info. The same counter check, with 300 ms, for walk (`cycleiq_alive_walk_requested()`). |
 | `cycleiq_cmd_tx_t` | display | command numbering, a queue of 4, one in flight, resend every 100 ms up to 5 times, completion on the echo in state, the result or a timeout reported to the caller; `cycleiq_cmd_tx_reset()` drops everything when the ESC is lost, but numbering goes on |
 | `cycleiq_cmd_rx_t` | ESC | duplicate detection on `seq`; the caller applies new commands and reports the result, which the helper keeps for the next state frame; a number is echoed only once it has its result |
-| `cycleiq_cfg_client_t` | display | one transaction in flight, `txn` numbering, 200 ms retry up to 3 times, assembling the three `DESCRIBE` responses, unsolicited `STORE_FAILED` |
-| `cycleiq_cfg_server_t` | ESC | duplicate detection with the cached response; the caller does the actual read, validate and stage (CycleIQ/bldc#57, #66) |
+| `cycleiq_cfg_client_t` | display | one transaction in flight, `txn` numbering, 200 ms retry up to 3 times, assembling the three `DESCRIBE` responses, unsolicited `STORE_FAILED`; `cycleiq_cfg_client_reset()` drops the transaction when the ESC is lost, but numbering goes on |
+| `cycleiq_cfg_server_t` | ESC | duplicate detection with the cached response; the caller does the actual read, validate and stage (CycleIQ/bldc#57, #66) and hands the result back with its request, so a late one is refused; response frames are given out one at a time, for the ESC's frame budget |
 
 The ESC's own decisions stay in `bldc`: what HOLD and DEGRADED do, the
 Mountain window, which modes are available, the telemetry scheduler and its

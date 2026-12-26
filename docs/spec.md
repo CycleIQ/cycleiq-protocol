@@ -363,6 +363,8 @@ CFG_REQ  DESCRIBE id, txn  ──▶
   wrapping 15 → 1).
 - If the full response hasn't arrived after **200 ms**, the display resends
   the same request (same `txn`), up to **3 times**, then reports a timeout.
+- Numbering goes on when the display loses the ESC, so a late response to a
+  dropped transaction can't answer the next one.
 - The ESC remembers its last request and response. A request identical to
   the last one (same `txn`, op, id and value) gets the same response again
   without being re-applied.

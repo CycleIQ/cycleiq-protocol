@@ -393,6 +393,19 @@ class _CommandSender:
             self._report(CommandFailed(command, Failure.CANCELLED))
 
 
+# The response frames that make up an answer with status OK. With any other
+# status, the first one is the whole answer.
+_CONFIG_ANSWER_OPS = {
+    ConfigRequestOp.READ: {ConfigResponseOp.READ},
+    ConfigRequestOp.WRITE: {ConfigResponseOp.WRITE},
+    ConfigRequestOp.DESCRIBE: {
+        ConfigResponseOp.DESC_META,
+        ConfigResponseOp.DESC_MIN,
+        ConfigResponseOp.DESC_MAX,
+    },
+}
+
+
 class _ConfigClient:
     """Config transactions: one at a time, resent until fully answered."""
 
@@ -401,7 +414,8 @@ class _ConfigClient:
         self._last_txn = 0
         self._request: dict[str, int] | None = None
         self._resender: _Resender | None = None
-        self._responses: dict[int, Mapping[str, int | None]] = {}
+        self._received_ops: set[int] = set()
+        self._answer: dict[str, int | None] = {}  # merged from _received_ops
 
     def request(self, op: ConfigRequestOp, param_id: int, value: int | None) -> None:
         if self._request:
@@ -414,41 +428,31 @@ class _ConfigClient:
 
         self._last_txn = txn
         self._request = request
-        self._responses = {}
+        self._received_ops = set()
+        self._answer = {}
         self._resender = _Resender(frame, CONFIG_RESEND_MS, CONFIG_RESENDS)
 
     def on_response(self, response: Mapping[str, int | None]) -> None:
         if response["txn"] == 0:
-            if response["status"] == ConfigStatus.STORE_FAILED:
+            if (
+                response["op"] == ConfigResponseOp.WRITE
+                and response["status"] == ConfigStatus.STORE_FAILED
+            ):
                 self._report(StoreFailed(response["param_id"]))
             return
         if not self._request or any(
             response[field] != self._request[field] for field in ("txn", "param_id")
         ):
             return
-        self._responses[response["op"]] = response
-        if self._is_answered():
-            merged = {}
-            for part in self._responses.values():
-                merged |= part
-            answered, self._request = self._request, None
-            self._report(ConfigAnswered(answered, merged))
-
-    def _is_answered(self) -> bool:
-        received = self._responses.keys()
-        match self._request["op"]:
-            case ConfigRequestOp.READ:
-                return ConfigResponseOp.READ in received
-            case ConfigRequestOp.WRITE:
-                return ConfigResponseOp.WRITE in received
-        meta = self._responses.get(ConfigResponseOp.DESC_META)
-        if meta and meta["status"] != ConfigStatus.OK:
-            return True
-        return received >= {
-            ConfigResponseOp.DESC_META,
-            ConfigResponseOp.DESC_MIN,
-            ConfigResponseOp.DESC_MAX,
-        }
+        needed_ops = _CONFIG_ANSWER_OPS[self._request["op"]]
+        if response["op"] not in needed_ops:
+            return
+        self._received_ops.add(response["op"])
+        self._answer |= response
+        if response["status"] == ConfigStatus.OK and self._received_ops != needed_ops:
+            return
+        answered, self._request = self._request, None
+        self._report(ConfigAnswered(answered, self._answer))
 
     def poll(self, now_ms: int) -> list[Frame]:
         if not self._request:

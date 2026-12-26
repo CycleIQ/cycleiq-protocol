@@ -26,14 +26,16 @@ submodule, in its own issue and PR.
 
 ```
 include/cycleiq_protocol.h   public v1 API: IDs, enums, frame structs, builders, readers
-include/cycleiq_link.h       public v1 behaviour helpers: freshness, liveness, ride commands
+include/cycleiq_link.h       public v1 behaviour helpers: freshness, liveness, ride commands, config
 src/cycleiq_frames.c         builders and readers, over gen/
 src/cycleiq_fresh.c          freshness (display) and liveness (ESC)
 src/cycleiq_cmd.c            ride command sequencing (display) and duplicate detection (ESC)
+src/cycleiq_cfg.c            config transactions (display) and their answers (ESC)
 src/cycleiq_time.h           internal: elapsed time on a now_ms that wraps
 tests/test_protocol.c        host tests of the frames (assert-based, no framework)
 tests/test_link.c            host tests of freshness and liveness, on scripted timelines
 tests/test_cmd.c             host tests of the ride command helpers, on scripted timelines
+tests/test_cfg.c             host tests of the config helpers, on scripted timelines
 tests/Makefile               builds and runs the host tests
 tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
 tests/test_header.py         Python tests: the C header's enums and message numbers against the DBC
