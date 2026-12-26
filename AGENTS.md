@@ -36,6 +36,7 @@ tests/test_protocol.c        host tests of the frames (assert-based, no framewor
 tests/test_link.c            host tests of freshness and liveness, on scripted timelines
 tests/test_cmd.c             host tests of the ride command helpers, on scripted timelines
 tests/test_cfg.c             host tests of the config helpers, on scripted timelines
+tests/test_vectors.c         host test: runs the conformance vectors, as consumers' host tests do
 tests/Makefile               builds and runs the host tests
 tests/test_dbc.py            Python tests: the DBC against the agreed v1 values, the Python codec
 tests/test_header.py         Python tests: the C header's enums and message numbers against the DBC
@@ -45,7 +46,9 @@ tests/test_bench.py          Python tests: the bench tool against a fake ESC on 
 dbc/cycleiq.dbc              v1 frame layout: the source of truth
 gen/cycleiq_dbc.{h,c}        v1 C codec generated from the DBC, used only by src/; never edit by hand
 vectors/vectors.json         v1 conformance vectors: bytes and their decoded values, written by hand
-tools/regen.py               checks the vectors, regenerates gen/ and docs/protocol.md; --check fails if out of date
+vectors/cycleiq_vectors.{h,c}  the vectors in C and their runner, for host tests here and in consumers; generated, never edit by hand
+tools/regen.py               checks the vectors, regenerates gen/, vectors/cycleiq_vectors.{h,c} and docs/protocol.md; --check fails if out of date
+tools/vectors_c.py           renders vectors/cycleiq_vectors.{h,c}, for regen.py
 tools/bench.py               stands in for the display on the bench, over a USB-CAN adapter
 tools/README.md              how to run bench.py
 tools/requirements.txt       pins cantools and python-can, which the Python tools and tests need
@@ -67,6 +70,8 @@ docs/architecture.md         protocol v1 design: library, DBC, codegen, vectors,
 There is nothing to build on its own; the tests compile the library: `src/*.c`
 and `gen/*.c`, as `CMakeLists.txt` and `cycleiq_protocol.mk` do. `gen/` is not
 on the include path, so `src/` includes its header by relative path.
+`vectors/cycleiq_vectors.c` is only for host tests, so the consumer builds leave
+it out.
 
 ```sh
 make -C tests run
@@ -83,8 +88,8 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
 CI (CycleIQ/cycleiq-protocol#1) runs the same C tests with gcc and clang, with
-sanitizers, and checks formatting (not of `gen/`); a separate job runs the
-Python commands above. To match the C jobs locally:
+sanitizers, and checks formatting (not of `gen/` and `vectors/`); a separate job
+runs the Python commands above. To match the C jobs locally:
 
 ```sh
 make -C tests clean run CC=gcc
@@ -130,9 +135,9 @@ source changes. The format check needs the `.clang-format` added by #1
   the tests must pass unchanged.
 - **One issue, one PR, about 400 lines of feature code at most.** Feature
   code is the hand-written C in `include/` and `src/`. Tests, the DBC,
-  generated files (`gen/`, generated vectors, `docs/protocol.md`), tooling
-  (scripts, Makefiles, CI) and docs don't count. Each issue states its
-  expected size; if the work heads past 400 lines, stop and propose a split in
+  generated files (`gen/`, `vectors/cycleiq_vectors.{h,c}`,
+  `docs/protocol.md`), tooling (scripts, Makefiles, CI) and docs don't count.
+  Each issue states its expected size; if the work heads past 400 lines, stop and propose a split in
   the issue before going on.
 - Don't add CI workflows or labels by hand here; CI is owned by #1 and labels
   by `labels.yml` in `CycleIQ/.github`.

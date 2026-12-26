@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the committed files that come from dbc/cycleiq.dbc.
+"""Regenerate the committed files that come from the DBC and the vectors.
 
     python3 tools/regen.py          write them
     python3 tools/regen.py --check  exit 1 if any of them is out of date
@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 
 import cycleiq_protocol as protocol  # noqa: E402
+import vectors_c  # noqa: E402
 from cantools.database.can import Message, Signal  # noqa: E402
 from cycleiq_protocol import vectors  # noqa: E402
 
@@ -217,10 +218,18 @@ def markdown_table(rows: Iterable[dict[str, str]]) -> str:
     return "".join(f"| {' | '.join(cells)} |\n" for cells in lines)
 
 
-def vectors_agree_with_dbc() -> bool:
+def generate_vectors(loaded: list[vectors.Vector]) -> dict[Path, str]:
+    """The C conformance runner, as {committed path: content}."""
+    return {
+        ROOT / "vectors" / "cycleiq_vectors.h": vectors_c.HEADER,
+        ROOT / "vectors" / "cycleiq_vectors.c": vectors_c.source(loaded),
+    }
+
+
+def vectors_agree_with_dbc(loaded: list[vectors.Vector]) -> bool:
     """Check the conformance vectors, printing each one that disagrees."""
     agree = True
-    for vector in vectors.load():
+    for vector in loaded:
         if why := vectors.disagreement(vector):
             print(f"vector {vector.name}: {why}")
             agree = False
@@ -236,10 +245,15 @@ def main() -> int:
     )
     check = parser.parse_args().check
 
-    if not vectors_agree_with_dbc():
+    loaded = vectors.load()
+    if not vectors_agree_with_dbc(loaded):
         return 1
 
-    generated = generate_c() | {FRAME_TABLE: generate_frame_table()}
+    generated = (
+        generate_c()
+        | generate_vectors(loaded)
+        | {FRAME_TABLE: generate_frame_table()}
+    )
     outdated = [
         (path, content)
         for path, content in generated.items()
