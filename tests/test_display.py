@@ -330,6 +330,23 @@ class ConfigTest(DisplayTest):
         self.receive("CONFIG_RESPONSE", self.META | {"status": 1})
         self.assertIsInstance(self.events[0], ConfigAnswered)
 
+    def test_describe_error_in_any_frame_ends_it(self):
+        self.display.request_config(ConfigRequestOp.DESCRIBE, 7)
+        self.receive("CONFIG_RESPONSE", self.HEADER | {"op": 3, "min": 0})
+        self.receive("CONFIG_RESPONSE", self.META)
+        self.assertEqual(self.events, [])
+        self.receive("CONFIG_RESPONSE", self.HEADER | {"op": 3, "min": 0, "status": 1})
+        [answered] = self.events
+        self.assertEqual(answered.response["status"], 1)
+        self.assertEqual(named("CONFIG_REQUEST", self.run_for(500)), [])
+
+    def test_another_ops_response_is_ignored(self):
+        self.display.request_config(ConfigRequestOp.READ, 7)
+        self.receive(
+            "CONFIG_RESPONSE", self.HEADER | {"op": 1, "write_value": 1, "status": 1}
+        )
+        self.assertEqual(self.events, [])
+
     def test_txn_wraps_from_15_to_1(self):
         txns = []
         for _ in range(16):
@@ -350,6 +367,13 @@ class ConfigTest(DisplayTest):
         )
         self.assertEqual(self.events, [StoreFailed(7)])
         self.assertEqual(len(named("CONFIG_REQUEST", self.run_for(10))), 1)
+
+    def test_only_a_write_can_fail_to_store(self):
+        self.receive(
+            "CONFIG_RESPONSE",
+            {"op": 0, "txn": 0, "param_id": 7, "status": 6, "read_value": 1},
+        )
+        self.assertEqual(self.events, [])
 
     def test_a_value_that_does_not_fit_starts_nothing(self):
         for param_id, value in ((65536, 1), (7, 2**31)):
