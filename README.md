@@ -148,6 +148,29 @@ available", such as `speed_ckph`, has a `speed_ckph_valid` next to it: check it
 before using the value. Counters, info and the tuning log send one page per
 frame: check the page (`counter` or `page`) to know which fields were read.
 
+### Checking it in your host tests
+
+The conformance vectors are frames that every device must read and build the
+same way. Run them in your own host tests, so that the library is checked with
+your compiler and flags. Compile `vectors/cycleiq_vectors.c` together with
+`src/*.c` and `gen/*.c`, with `include/` and `vectors/` on the include path:
+
+```c
+#include <stdio.h>
+
+#include "cycleiq_vectors.h"
+
+static void report(const char *name, const char *why) {
+  printf("vector %s: %s\n", name, why);
+}
+
+int main(void) { return cycleiq_vectors_run(report) == 0 ? 0 : 1; }
+```
+
+`cycleiq_vectors_run()` returns the number of failing vectors, and the header
+works from C++ too. The ESP-IDF component and the Make include leave this file
+out, because firmware doesn't need it.
+
 ## Tests
 
 Host tests need only a C compiler and `make`:

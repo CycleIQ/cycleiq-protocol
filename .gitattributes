@@ -1,2 +1,4 @@
-# Collapsed in PR diffs: review dbc/cycleiq.dbc instead.
+# Collapsed in PR diffs: review dbc/cycleiq.dbc, or vectors/vectors.json and
+# tools/vectors_c.py, instead.
 gen/** linguist-generated
+vectors/cycleiq_vectors.* linguist-generated

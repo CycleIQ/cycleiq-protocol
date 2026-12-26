@@ -69,6 +69,9 @@ understand each other.
   display (numbering, resends, the full answer or a timeout, a write that wasn't
   saved) and `cycleiq_cfg_server_t` for the ESC (each request handled once, its
   answer repeated for a resend).
+- `vectors/cycleiq_vectors.{h,c}`: `cycleiq_vectors_run()` checks every reader
+  and builder against the conformance vectors, for the host tests of this repo
+  and of each consumer.
 
 ### Changed
 

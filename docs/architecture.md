@@ -8,8 +8,8 @@ behaves is in [`spec.md`](spec.md). Agreed with Dawid on 2026-12-15
 which amends [ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-dbc-defined-protocol-with-generated-codecs.md)).
 
 **Status: partly built.** The repo has v1's DBC, `gen/`, `docs/protocol.md`,
-Python codec and `vectors/vectors.json`, the frame API for every v1 message, and
-the freshness, liveness and ride command helpers. The issues that build the rest are grouped
+Python codec and conformance vectors, the frame API for every v1 message, and
+the behaviour helpers. The issues that build the rest are grouped
 under the protocol v1 epics in this repo.
 
 ## Principles
@@ -49,6 +49,7 @@ vectors/vectors.json             conformance vectors: the source
 vectors/cycleiq_vectors.{h,c}    generated C tables and runner, committed
 python/cycleiq_protocol/         Python codec: the DBC through cantools, enums, NA
 tools/regen.py                   regenerates gen/, vectors/*.c|h and docs/protocol.md; --check
+tools/vectors_c.py               renders vectors/*.c|h, for regen.py
 tools/bench.py                   stands in for the display on the bench (tools/README.md)
 tools/requirements.txt           cantools==45.3.1 (pinned: its output differs between versions), python-can
 tests/                           C host tests (as today) and Python tests
@@ -216,14 +217,26 @@ with the DBC before any C runs. The check is in
 per message with the expected structs, and a runner:
 
 ```c
-/* Returns the number of failing vectors; calls report() for each failure. */
+/* Returns the number of failing vectors; calls report() once for each. */
 int cycleiq_vectors_run(void (*report)(const char *name, const char *why));
 ```
 
 For each vector, the runner calls the public reader (`accept`: returns true
-and fills exactly the expected struct; `reject`: returns false) and, for
-`accept`, the builder (the expected struct builds exactly `data`, reserved
-bits 0).
+and fills exactly the expected struct; `reject`: every reader returns false)
+and, for `accept`, the builder (the expected struct builds exactly `data`,
+reserved bits 0). On a multiplexed message, "exactly" includes leaving the
+other pages' fields as they were. `report()` gets the first thing that is wrong
+with a vector.
+
+A consumer adds it to its host tests, not to its firmware:
+
+- compile `vectors/cycleiq_vectors.c` with the library's `src/*.c` and
+  `gen/*.c`, with `include/` on the include path. `cycleiq_protocol.mk` and
+  `CMakeLists.txt` leave it out, since they build the firmware;
+- include `vectors/cycleiq_vectors.h`, call `cycleiq_vectors_run()`, and fail
+  the test if it doesn't return 0.
+
+[`tests/test_vectors.c`](../tests/test_vectors.c) is a complete example.
 
 - This repo's host tests call it with gcc and clang, with sanitizers.
 - `bldc` compiles `vectors/cycleiq_vectors.c` into its host tests and calls
