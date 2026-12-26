@@ -1,0 +1,15 @@
+# Settings for the AI reviewer, https://github.com/dkomeza/diffinitely
+# (docs/configuration.md there). Read from main, so a change here takes effect
+# once it is merged. A mistake in this file stops reviews until it is fixed.
+instructions: .github/diffinitely/guide.md
+
+# Generated from the DBC; CI's `regen.py --check` fails if it is out of date.
+# docs/protocol.md is generated too, but it is what people read, so it stays.
+ignore: ["gen/**"]
+
+rules:
+  - when: { label: safety }
+    instructions: .github/diffinitely/safety.md
+    block_on: should-fix
+    effort: max
+    caps: { turns: 150, minutes: 50 }

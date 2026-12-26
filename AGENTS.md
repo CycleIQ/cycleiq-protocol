@@ -50,6 +50,8 @@ tools/requirements.txt       pins cantools and python-can, which the Python tool
 python/cycleiq_protocol/     v1 Python codec for tools and tests, over the DBC; the vector check (vectors.py); the display's side of the spec (display.py)
 CMakeLists.txt               ESP-IDF component registration (used by peak)
 cycleiq_protocol.mk          Make include (used by bldc)
+.diffinitely.yml             AI reviewer settings
+.github/diffinitely/         AI review guide, and what it adds for `safety` PRs
 README.md                    purpose, frame table, how to consume, how to test
 CHANGELOG.md                 wire changes per version (Keep a Changelog)
 docs/compatibility.md        protocol version ↔ ESC ↔ display table
@@ -177,6 +179,20 @@ signals ([ADR 0003](https://github.com/CycleIQ/.github/blob/main/docs/adr/0003-d
   that needs a wire change the spec doesn't describe stops and asks.
 - Until v1.0.0 is tagged, both consumers stay on the `v0.1.0` tag; its library
   is no longer on `main`.
+
+## AI review
+
+[diffinitely](https://github.com/dkomeza/diffinitely), a GitHub App, reviews
+every PR that isn't a draft or from a fork, and then every push to it. It reads
+`.diffinitely.yml` and `.github/diffinitely/` from `main`, so a PR that changes
+them is still reviewed by the old ones.
+
+- If the issue is labelled `safety`, label the PR `safety` too: the review is
+  then deeper, and `should-fix` findings also block approval.
+- Fix each finding or answer it in its thread. A green `diffinitely` check only
+  means that the review ran: read the verdict.
+- When a rule here or in `docs/spec.md` changes, check that
+  `.github/diffinitely/` still agrees.
 
 ## Done means
 
