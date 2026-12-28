@@ -74,7 +74,7 @@ everything else on (CycleIQ/bldc#41).
 
 **A CAN torque sensor's ID.** Where Bafang's sensor is fitted, `0x01F83100` is
 in use on the bus too. It has `0xF8` in bits 23..16, so it is outside the `0xC1`
-block and can't be taken for a CycleIQ frame. Every priority 0 frame wins
+block and can't be taken for a CycleIQ frame. Priority 0 frames and state win
 arbitration over it.
 
 **Why source addressing.** Telemetry is a broadcast, and a later node (a BMS,
@@ -527,8 +527,9 @@ Each row adds to the ones above it. The sensor alone is 4.8 %, so riding with it
 and walk held, without the tuning log, is 8.6 %.
 
 Commands, config transactions and sync bursts are occasional and add little.
-The ESC sends 39 frames/s while riding, 189 with the tuning log, against its
-budget of two per 1 ms tick (2000/s).
+The ESC sends 39 frames/s while riding, 189 with the tuning log. Its own limit
+is two per 1 ms tick; the bus carries at most about 1560 v1 frames/s
+(250,000 / 160).
 
 ## Reserved for later
 
