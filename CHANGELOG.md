@@ -75,6 +75,10 @@ understand each other.
 
 ### Changed
 
+- **Breaking:** the bus runs at 250 kbit/s instead of 500, so that a CAN torque
+  sensor can share it
+  ([ADR 0013](https://github.com/CycleIQ/.github/blob/main/docs/adr/0013-can-bus-at-250-kbit.md)).
+  Every device on the bus has to change together.
 - The library builds from `src/*.c` and `gen/*.c`; `CMakeLists.txt` and
   `cycleiq_protocol.mk` list both. Only `include/` is on the include path.
 

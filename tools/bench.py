@@ -50,7 +50,7 @@ from cycleiq_protocol.display import (  # noqa: E402
     StoreFailed,
 )
 
-BITRATE = 500_000
+BITRATE = 250_000
 
 RECEIVE_WAIT_S = 0.005
 REDRAW_PERIOD_MS = 100
