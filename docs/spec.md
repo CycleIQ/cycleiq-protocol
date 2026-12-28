@@ -270,19 +270,32 @@ argument.
 | gear up, gear down | in READY; saturates at 0 and the gear count (`AT_LIMIT`) |
 | set mode | in READY, and only a mode in `modes_available` |
 | set ride mode: Normal | in any state but OFF (less assist is always allowed) |
-| set ride mode: Mountain | only within **5 s of BOOT** and before any gear or set-mode command has been received (ADR 0009, ADR 0011), in BOOT, SELFTEST or READY |
+| set ride mode: Mountain | only in the [Mountain window](#mountain-window), in BOOT, SELFTEST or READY |
 | sync | in any state but OFF; the ESC sends info (all pages) and every telemetry frame once |
 
-- A gear-up, gear-down or set-mode command closes the Mountain window even if
-  it is rejected.
 - Rejected commands leave the ESC's state unchanged and report why
   ([command result](#command-result)).
-- The display sends the boot combo's Mountain request as its first ride
-  command after it has a compatible info page 0, resending by the rules
-  above. The ESC wakes on the display's first heartbeat, so the 5 s window
-  starts at about the display's power-on.
 - Only a display that has a compatible info page 0 sends ride commands
   ([versions](#versions-and-compatibility)).
+
+### Mountain window
+
+The ESC accepts Mountain only just after the display switches on (ADR 0009,
+ADR 0011):
+
+- The window is the **5 s after the first heartbeat since BOOT** with the ESC's
+  major. That heartbeat doesn't have to be [alive](#heartbeat) yet, and the one
+  that wakes the ESC from OFF counts.
+- It doesn't start at BOOT, because the ESC also boots when the battery is
+  connected, which can be long before the display is switched on. Until the
+  first heartbeat, Mountain is rejected.
+- A gear-up, gear-down, set-mode or Normal command closes the window, or keeps
+  it from opening, even if the command is rejected.
+- It opens once per BOOT. A display that comes back after a silence doesn't
+  reopen it, unless the ESC has been in OFF meanwhile.
+- The display sends the boot combo's Mountain request as its first ride
+  command after it has a compatible info page 0, resending by the rules
+  [above](#sequence-and-echo).
 
 ## Walk
 
@@ -421,9 +434,9 @@ mode](#assist-mode)), `4` set ride mode (`arg` = [ride mode](#ride-mode)),
 
 Open. `0` none (no command since BOOT), `1` applied, `2` at limit (gear
 already at 0 or the top; nothing changed), `3` unavailable (mode not in
-`modes_available`), `4` outside window (Mountain after the window), `5` not
-ready (the ESC isn't in a state that accepts it), `6` invalid (unknown
-command or argument).
+`modes_available`), `4` outside window (Mountain outside
+[its window](#mountain-window)), `5` not ready (the ESC isn't in a state that
+accepts it), `6` invalid (unknown command or argument).
 
 #### Assist mode
 
@@ -528,5 +541,5 @@ Room is kept, nothing is designed:
 | No ESC frame for 1 s | | "controller lost"; walk stops; commands dropped |
 | Walk frames stop | walk dropped after 300 ms | |
 | Command resent | not applied twice; same answer | resends until echoed, at most 5 times |
-| Mountain requested late | rejected (`OUTSIDE_WINDOW`); stays Normal | shows Normal, as reported |
+| Mountain requested outside its window | rejected (`OUTSIDE_WINDOW`); stays Normal | shows Normal, as reported |
 | OFF lost on the bus | display silent: hold, zero assist, OFF after about 60 s | sent three times |
