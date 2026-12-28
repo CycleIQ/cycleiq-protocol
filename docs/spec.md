@@ -36,9 +36,11 @@ When this file and the code disagree, the code wins and this file gets fixed.
 
 ## Bus
 
-- **Classic CAN 2.0B at 500 kbit/s.** The ESC (STM32F4, VESC) has no CAN-FD.
-  500 kbit/s is VESC's `CAN_BAUD_500K`, the boards' default
-  (`APPCONF_CAN_BAUD_RATE 2`), and the display's TWAI setting.
+- **Classic CAN 2.0B at 250 kbit/s**, on every bike
+  ([ADR 0013](https://github.com/CycleIQ/.github/blob/main/docs/adr/0013-can-bus-at-250-kbit.md)):
+  Bafang's CAN torque sensors send at that rate, and the ESC has only one bus.
+  On the ESC it is VESC's `CAN_BAUD_250K` (`APPCONF_CAN_BAUD_RATE 1`), on the
+  display its TWAI setting. The ESC (STM32F4, VESC) has no CAN-FD.
 - **29-bit extended IDs** only. The library ignores standard-ID frames.
 - **Every v1 frame is 8 bytes (DLC 8).** Unused bits are reserved: senders
   write 0, readers ignore them. A later minor version can use reserved bits
@@ -69,6 +71,11 @@ as `controller_id = id & 0xFF` and `packet = id >> 8`. With `0xC1` in bits
 VESC never acts on a CycleIQ frame, whatever packets upstream adds later. The
 ESC's `hal_can` still claims CycleIQ frames before VESC sees them and passes
 everything else on (CycleIQ/bldc#41).
+
+**A CAN torque sensor's ID.** Where Bafang's sensor is fitted, `0x01F83100` is
+in use on the bus too. It has `0xF8` in bits 23..16, so it is outside the `0xC1`
+block and can't be taken for a CycleIQ frame. Priority 0 frames and state win
+arbitration over it.
 
 **Why source addressing.** Telemetry is a broadcast, and a later node (a BMS,
 the companion app's bridge) is one more source. Every message number belongs
@@ -505,18 +512,24 @@ Open. `0` none, `1` mm, `2` km/h, `3` A, `4` Ah, `5` V, `6` %, `7` s, `8` rpm,
 
 ## Bus load
 
-At 500 kbit/s, an 8-byte extended frame takes at most 160 bits (with worst-case
-bit stuffing), 320 µs.
+At 250 kbit/s, an 8-byte extended frame takes at most 160 bits (with worst-case
+bit stuffing), 640 µs. The CAN torque sensor's 4-byte frame takes at most 120
+bits, 480 µs.
 
 | Traffic | Frames/s | Load |
 | --- | --- | --- |
-| Riding: heartbeat 10, live 20, rider 10, counters 5, state 2, battery 1, thermals 1 | 49 | 1.6 % |
-| + walk held (10) | 59 | 1.9 % |
-| + tuning log (150) | 209 | 6.7 % |
+| Riding: heartbeat 10, live 20, rider 10, counters 5, state 2, battery 1, thermals 1 | 49 | 3.1 % |
+| + walk held (10) | 59 | 3.8 % |
+| + tuning log (150) | 209 | 13.4 % |
+| + CAN torque sensor (100, 4 bytes) | 309 | 18.2 % |
+
+Each row adds to the ones above it. The sensor alone is 4.8 %, so riding with it
+and walk held, without the tuning log, is 8.6 %.
 
 Commands, config transactions and sync bursts are occasional and add little.
-The ESC sends 39 frames/s while riding, 189 with the tuning log, against its
-budget of two per 1 ms tick (2000/s).
+The ESC sends 39 frames/s while riding, 189 with the tuning log. Its own limit
+is two per 1 ms tick; the bus carries at most about 1560 v1 frames/s
+(250,000 / 160).
 
 ## Reserved for later
 

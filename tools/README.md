@@ -23,14 +23,14 @@ display on the bus.
 
 ```sh
 # socketcan: set the bitrate on the interface first
-sudo ip link set can0 up type can bitrate 500000
+sudo ip link set can0 up type can bitrate 250000
 python3 tools/bench.py --interface socketcan --channel can0
 
 python3 tools/bench.py --interface slcan --channel /dev/ttyACM0
 python3 tools/bench.py --interface pcan --channel PCAN_USBBUS1
 ```
 
-It opens the bus at 500 kbit/s. `pcan` also needs PEAK's PCAN-Basic library.
+It opens the bus at 250 kbit/s. `pcan` also needs PEAK's PCAN-Basic library.
 
 ### Keys
 
