@@ -41,7 +41,7 @@ the ESC has sent its info, or if its protocol major is different.
 | --- | --- |
 | up, down | gear up, gear down |
 | `p`, `t`, `y` | set mode PAS, TORQUE, HYBRID (v1 ESCs answer `UNAVAILABLE`) |
-| `n`, `m` | set ride mode Normal, Mountain (only within 5 s of the ESC's boot, before any gear or mode command) |
+| `n`, `m` | set ride mode Normal, Mountain (only within 5 s of the first heartbeat since the ESC's boot, before any gear, mode or Normal command) |
 | `w`, held | walk |
 | `s` | sync |
 | `:` | type a config command: `read ID`, `write ID VALUE` or `describe ID`; Enter sends, Escape cancels |
