@@ -7,9 +7,9 @@ the decisions behind it are in
 How the library, the DBC, the generated code and the conformance vectors fit
 together is in [`architecture.md`](architecture.md).
 
-**Status: design.** The library covers only part of it so far
-([`architecture.md`](architecture.md)); v0.1.0 (in the
-[README](../README.md)) is what both consumers run today.
+**Status: in force.** This repo's library has the frames and the behaviour that
+both sides share. Which ESC and display versions speak v1 is in
+[`compatibility.md`](compatibility.md).
 [`dbc/cycleiq.dbc`](../dbc/cycleiq.dbc) is the truth for layout, and
 [`protocol.md`](protocol.md) is the frame table generated from it. This file is
 the behaviour spec.
@@ -41,7 +41,8 @@ When this file and the code disagree, the code wins and this file gets fixed.
   Bafang's CAN torque sensors send at that rate, and the ESC has only one bus.
   On the ESC it is VESC's `CAN_BAUD_250K` (`APPCONF_CAN_BAUD_RATE 1`), on the
   display its TWAI setting. The ESC (STM32F4, VESC) has no CAN-FD.
-- **29-bit extended IDs** only. The library ignores standard-ID frames.
+- **29-bit extended IDs** only. Each device ignores standard-ID frames in its
+  own CAN code: the library can't tell them apart.
 - **Every v1 frame is 8 bytes (DLC 8).** Unused bits are reserved: senders
   write 0, readers ignore them. A later minor version can use reserved bits
   without changing any frame's length.
@@ -199,8 +200,8 @@ rider switches off ──OFF ×3──▶ ESC: assist 0, save, gate driver off, 
   then zero assist (or limp-home), then OFF after about 60 s. Those times are
   ESC parameters, not protocol values.
 - If the heartbeat's boot id differs from the ESC's current one for more than
-  1 s, the ESC sends info again (all pages). That covers a display reboot and
-  a lost info frame.
+  1 s, the ESC sends info again (all pages), and repeats it every second until
+  they match. That covers a display reboot and a lost info frame.
 
 ### Info
 
@@ -262,9 +263,9 @@ argument.
   command with the same number is a resend: it is **not applied again**, and
   the ESC repeats its answer. So a resent gear-up can't shift twice.
 - The answer is the [state](protocol.md#state) frame: `cmd_seq` is the last
-  command's number and `cmd_result` its result. The ESC sends a state frame
-  in the tick after each command, even if nothing changed. After BOOT both are
-  0 (none).
+  command's number and `cmd_result` its result. The number appears only
+  together with its result. The ESC sends a state frame in the tick after each
+  command, even if nothing changed. After BOOT both are 0 (none).
 - The display resends the in-flight command every **100 ms** until a state
   frame echoes its number, up to **5 times**. Then it drops the command
   (the rider can press again) and moves on to the next.
@@ -509,6 +510,20 @@ Closed. `0` integer, `1` enum, `2` bool.
 
 Open. `0` none, `1` mm, `2` km/h, `3` A, `4` Ah, `5` V, `6` %, `7` s, `8` rpm,
 `9` Nm, `10` W.
+
+#### Config flag bits
+
+Open bits. Bit `0` applies at the next OFF/ON, `1` can change only at
+standstill.
+
+#### Tuning log flag bits
+
+Open bits. Bit `0` pedalling, `1` brake, `2` walk active.
+
+#### Tuning log bound
+
+Open. Which target bound the current command: `0` phase target, `1` battery
+limit.
 
 ## Bus load
 
