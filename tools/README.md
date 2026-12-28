@@ -23,14 +23,14 @@ display on the bus.
 
 ```sh
 # socketcan: set the bitrate on the interface first
-sudo ip link set can0 up type can bitrate 500000
+sudo ip link set can0 up type can bitrate 250000
 python3 tools/bench.py --interface socketcan --channel can0
 
 python3 tools/bench.py --interface slcan --channel /dev/ttyACM0
 python3 tools/bench.py --interface pcan --channel PCAN_USBBUS1
 ```
 
-It opens the bus at 500 kbit/s. `pcan` also needs PEAK's PCAN-Basic library.
+It opens the bus at 250 kbit/s. `pcan` also needs PEAK's PCAN-Basic library.
 
 ### Keys
 
@@ -41,7 +41,7 @@ the ESC has sent its info, or if its protocol major is different.
 | --- | --- |
 | up, down | gear up, gear down |
 | `p`, `t`, `y` | set mode PAS, TORQUE, HYBRID (v1 ESCs answer `UNAVAILABLE`) |
-| `n`, `m` | set ride mode Normal, Mountain (only within 5 s of the ESC's boot, before any gear or mode command) |
+| `n`, `m` | set ride mode Normal, Mountain (only within 5 s of the first heartbeat since the ESC's boot, before any gear, mode or Normal command) |
 | `w`, held | walk |
 | `s` | sync |
 | `:` | type a config command: `read ID`, `write ID VALUE` or `describe ID`; Enter sends, Escape cancels |

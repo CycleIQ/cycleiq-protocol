@@ -36,9 +36,11 @@ When this file and the code disagree, the code wins and this file gets fixed.
 
 ## Bus
 
-- **Classic CAN 2.0B at 500 kbit/s.** The ESC (STM32F4, VESC) has no CAN-FD.
-  500 kbit/s is VESC's `CAN_BAUD_500K`, the boards' default
-  (`APPCONF_CAN_BAUD_RATE 2`), and the display's TWAI setting.
+- **Classic CAN 2.0B at 250 kbit/s**, on every bike
+  ([ADR 0013](https://github.com/CycleIQ/.github/blob/main/docs/adr/0013-can-bus-at-250-kbit.md)):
+  Bafang's CAN torque sensors send at that rate, and the ESC has only one bus.
+  On the ESC it is VESC's `CAN_BAUD_250K` (`APPCONF_CAN_BAUD_RATE 1`), on the
+  display its TWAI setting. The ESC (STM32F4, VESC) has no CAN-FD.
 - **29-bit extended IDs** only. Each device ignores standard-ID frames in its
   own CAN code: the library can't tell them apart.
 - **Every v1 frame is 8 bytes (DLC 8).** Unused bits are reserved: senders
@@ -70,6 +72,11 @@ as `controller_id = id & 0xFF` and `packet = id >> 8`. With `0xC1` in bits
 VESC never acts on a CycleIQ frame, whatever packets upstream adds later. The
 ESC's `hal_can` still claims CycleIQ frames before VESC sees them and passes
 everything else on (CycleIQ/bldc#41).
+
+**A CAN torque sensor's ID.** Where Bafang's sensor is fitted, `0x01F83100` is
+in use on the bus too. It has `0xF8` in bits 23..16, so it is outside the `0xC1`
+block and can't be taken for a CycleIQ frame. Priority 0 frames and state win
+arbitration over it.
 
 **Why source addressing.** Telemetry is a broadcast, and a later node (a BMS,
 the companion app's bridge) is one more source. Every message number belongs
@@ -271,19 +278,32 @@ argument.
 | gear up, gear down | in READY; saturates at 0 and the gear count (`AT_LIMIT`) |
 | set mode | in READY, and only a mode in `modes_available` |
 | set ride mode: Normal | in any state but OFF (less assist is always allowed) |
-| set ride mode: Mountain | only within **5 s of BOOT** and before any gear or set-mode command has been received (ADR 0009, ADR 0011), in BOOT, SELFTEST or READY |
+| set ride mode: Mountain | only in the [Mountain window](#mountain-window), in BOOT, SELFTEST or READY |
 | sync | in any state but OFF; the ESC sends info (all pages) and every telemetry frame once |
 
-- A gear-up, gear-down or set-mode command closes the Mountain window even if
-  it is rejected.
 - Rejected commands leave the ESC's state unchanged and report why
   ([command result](#command-result)).
-- The display sends the boot combo's Mountain request as its first ride
-  command after it has a compatible info page 0, resending by the rules
-  above. The ESC wakes on the display's first heartbeat, so the 5 s window
-  starts at about the display's power-on.
 - Only a display that has a compatible info page 0 sends ride commands
   ([versions](#versions-and-compatibility)).
+
+### Mountain window
+
+The ESC accepts Mountain only just after the display switches on (ADR 0009,
+ADR 0011):
+
+- The window is the **5 s after the first heartbeat since BOOT** with the ESC's
+  major. That heartbeat doesn't have to be [alive](#heartbeat) yet, and the one
+  that wakes the ESC from OFF counts.
+- It doesn't start at BOOT, because the ESC also boots when the battery is
+  connected, which can be long before the display is switched on. Until the
+  first heartbeat, Mountain is rejected.
+- A gear-up, gear-down, set-mode or Normal command closes the window, or keeps
+  it from opening, even if the command is rejected.
+- It opens once per BOOT. A display that comes back after a silence doesn't
+  reopen it, unless the ESC has been in OFF meanwhile.
+- The display sends the boot combo's Mountain request as its first ride
+  command after it has a compatible info page 0, resending by the rules
+  [above](#sequence-and-echo).
 
 ## Walk
 
@@ -422,9 +442,9 @@ mode](#assist-mode)), `4` set ride mode (`arg` = [ride mode](#ride-mode)),
 
 Open. `0` none (no command since BOOT), `1` applied, `2` at limit (gear
 already at 0 or the top; nothing changed), `3` unavailable (mode not in
-`modes_available`), `4` outside window (Mountain after the window), `5` not
-ready (the ESC isn't in a state that accepts it), `6` invalid (unknown
-command or argument).
+`modes_available`), `4` outside window (Mountain outside
+[its window](#mountain-window)), `5` not ready (the ESC isn't in a state that
+accepts it), `6` invalid (unknown command or argument).
 
 #### Assist mode
 
@@ -507,18 +527,24 @@ limit.
 
 ## Bus load
 
-At 500 kbit/s, an 8-byte extended frame takes at most 160 bits (with worst-case
-bit stuffing), 320 µs.
+At 250 kbit/s, an 8-byte extended frame takes at most 160 bits (with worst-case
+bit stuffing), 640 µs. The CAN torque sensor's 4-byte frame takes at most 120
+bits, 480 µs.
 
 | Traffic | Frames/s | Load |
 | --- | --- | --- |
-| Riding: heartbeat 10, live 20, rider 10, counters 5, state 2, battery 1, thermals 1 | 49 | 1.6 % |
-| + walk held (10) | 59 | 1.9 % |
-| + tuning log (150) | 209 | 6.7 % |
+| Riding: heartbeat 10, live 20, rider 10, counters 5, state 2, battery 1, thermals 1 | 49 | 3.1 % |
+| + walk held (10) | 59 | 3.8 % |
+| + tuning log (150) | 209 | 13.4 % |
+| + CAN torque sensor (100, 4 bytes) | 309 | 18.2 % |
+
+Each row adds to the ones above it. The sensor alone is 4.8 %, so riding with it
+and walk held, without the tuning log, is 8.6 %.
 
 Commands, config transactions and sync bursts are occasional and add little.
-The ESC sends 39 frames/s while riding, 189 with the tuning log, against its
-budget of two per 1 ms tick (2000/s).
+The ESC sends 39 frames/s while riding, 189 with the tuning log. Its own limit
+is two per 1 ms tick; the bus carries at most about 1560 v1 frames/s
+(250,000 / 160).
 
 ## Reserved for later
 
@@ -543,5 +569,5 @@ Room is kept, nothing is designed:
 | No ESC frame for 1 s | | "controller lost"; walk stops; commands dropped |
 | Walk frames stop | walk dropped after 300 ms | |
 | Command resent | not applied twice; same answer | resends until echoed, at most 5 times |
-| Mountain requested late | rejected (`OUTSIDE_WINDOW`); stays Normal | shows Normal, as reported |
+| Mountain requested outside its window | rejected (`OUTSIDE_WINDOW`); stays Normal | shows Normal, as reported |
 | OFF lost on the bus | display silent: hold, zero assist, OFF after about 60 s | sent three times |

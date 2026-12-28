@@ -14,7 +14,7 @@ Which ESC and display versions speak which protocol version is in
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-26
+## [1.0.0] - 2026-12-28
 
 **Breaking:** protocol v1 replaces the whole wire format. A v1 device and a
 v0.1.0 device don't understand each other. Every frame is in
@@ -81,6 +81,10 @@ v0.1.0 device don't understand each other. Every frame is in
 
 ### Changed
 
+- **Breaking:** the bus runs at 250 kbit/s instead of 500, so that a CAN torque
+  sensor can share it
+  ([ADR 0013](https://github.com/CycleIQ/.github/blob/main/docs/adr/0013-can-bus-at-250-kbit.md)).
+  Every device on the bus has to change together.
 - The library builds from `src/*.c` and `gen/*.c`; `CMakeLists.txt` and
   `cycleiq_protocol.mk` list both. Only `include/` is on the include path.
 

@@ -29,8 +29,8 @@ in the README of
 
 ### CAN IDs
 
-Every frame is classic CAN with a 29-bit extended ID and 8 data bytes,
-little-endian. The ID says who **sends** the frame:
+The bus runs at 250 kbit/s. Every frame is classic CAN with a 29-bit extended ID
+and 8 data bytes, little-endian. The ID says who **sends** the frame:
 
 ```
 id = (priority << 24) | (0xC1 << 16) | (source node << 8) | message
