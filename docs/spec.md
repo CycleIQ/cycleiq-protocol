@@ -389,6 +389,13 @@ CFG_REQ  DESCRIBE id, txn  ──▶
 - The ESC remembers its last request and response. A request identical to
   the last one (same `txn`, op, id and value) gets the same response again
   without being re-applied.
+- **Known limit:** if the display restarts and the ESC doesn't, `txn` counts from
+  1 again. A new request that happens to match the ESC's last one in every field
+  then looks like a resend and gets the remembered response: a `READ` gets an
+  old value if the parameter has changed some other way since (for example with
+  VESC Tool), and a `WRITE` gets the old status without being tried again. This
+  is accepted: every field has to match, and only that one request is affected,
+  because the next has another `txn`.
 - `DESCRIBE` with a status other than `OK` answers with `DESC_META` only.
 - **A write answered `OK`** was validated with the same rules as VESC Tool's
   writes, applied (at once, or at the next OFF/ON if flag bit 0 is set) and
